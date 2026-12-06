@@ -4,7 +4,8 @@ Ritas ovanpå stockens tidslinje (`src/timeline_m4.h`, del av edit4-koden):
 
 - **IN–OUT**: ett 2 px band längs överkanten och en linje vid IN och vid
   OUT. Cyan när LOOP är på, rött när PUNCH är på, grått annars.
-- **Markers**: gul linje med en 4 px flagga i överkant.
+- **Markers**: en liten gul flagga (5×7 px) i överkant med markerns nummer,
+  1–8 från vänster till höger. Ingen linje, så de tar lite uppmärksamhet.
 - **Valt spår**: vit linje över och under spårets rad.
 
 ## Valt spår
@@ -34,7 +35,7 @@ Patchar: vtabell plats 1 (rita, 0x0814b950) och 5 (touch, 0x0814b960).
 
 ## Teststeg på maskinen (`~/bluebox/steg/5-edit-timeline`)
 
-1. Markers syns som gula linjer, IN–OUT som band; färgen följer LOOP/PUNCH.
+1. Markers syns som små numrerade flaggor, IN–OUT som band; färgen följer LOOP/PUNCH.
 2. Välj ett spår på mixern, gå till EDIT: raden är markerad.
 3. Tryck på en rad i tidslinjen: markören flyttas som förut (och spåret
    väljs om man träffar).

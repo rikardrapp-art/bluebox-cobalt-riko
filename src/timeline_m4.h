@@ -11,7 +11,8 @@
  * Drawn after the stock picture (draw slot 1, 0x0814b950):
  * - the IN-OUT range: a 2 px band along the top and a line at IN and at OUT,
  *   cyan while LOOP is on, red while PUNCH is on, grey otherwise;
- * - markers: a yellow line with a 3 px flag at the top;
+ * - markers: a small yellow flag at the top with the marker's number (1..8
+ *   from left to right) in a 3x5 pixel font, no line, so they stay quiet;
  * - the selected track: a white line above and below its row.
  * The selected track is the stock one (session+0x7398, set by 0x08121c90,
  * which tells every page with notification 0x63): the track chosen on the
@@ -37,6 +38,11 @@
 #define C_RED 6u
 #define C_WHITE 15u
 #define C_YELLOW 20u
+#define C_BLACK 14u
+/* 3x5 digits 1..8: five rows of three bits, bit 2 = left */
+static const uint8_t tl_digits[8][5]={
+    {2,6,2,2,7},{6,1,2,4,7},{6,1,2,1,6},{5,5,7,1,1},
+    {7,4,6,1,6},{3,4,6,5,2},{7,1,2,2,2},{2,5,2,5,2}};
 #define TL_SELECTED (*(volatile uint16_t *)(MK_SESSION+0x7398u))
 #define TL_SELECT   ((void (*)(uint8_t *,const uint16_t *))0x08121c91u)
 
@@ -82,15 +88,20 @@ void edit_timeline_draw(uint8_t *tl,uint8_t *ctx) {
             if(tl_x(&g,out)>=0)tl_rect(surface,b,g.bottom,1,h,c);
         }
     }
-    /* markers */
+    /* markers: numbered from left to right */
     int32_t beats[MARKERS_MAX];
     markers_read(beats);
     for(unsigned i=0;i<MARKERS_MAX;i++) {
         if(beats[i]<0)continue;
+        unsigned n=0;
+        for(unsigned k=0;k<MARKERS_MAX;k++)
+            if(beats[k]>=0 && (beats[k]<beats[i] || (beats[k]==beats[i] && k<i)))n++;
         int x=tl_x(&g,(int64_t)beats[i]*MARKERS_BEAT);
         if(x<0)continue;
-        tl_rect(surface,x,g.bottom,1,h,C_YELLOW);
-        tl_rect(surface,x,g.top-3,4,4,C_YELLOW);
+        tl_rect(surface,x,g.top-6,5,7,C_YELLOW);           /* flag: 5 x 7 */
+        for(int row=0;row<5;row++)
+            for(int col=0;col<3;col++)
+                if(tl_digits[n][row]&(4>>col))tl_rect(surface,x+1+col,g.top-1-row,1,1,C_BLACK);
     }
     /* selected track */
     int sel=TL_SELECTED;
