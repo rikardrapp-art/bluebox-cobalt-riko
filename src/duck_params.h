@@ -1,17 +1,24 @@
 #ifndef BLUEBOX_DUCK_PARAMS_H
 #define BLUEBOX_DUCK_PARAMS_H
 /* FX return ducking: six settings for FX1 (delay set, cell 0x14) and six for
- * FX2 (reverb set, cell 0x15). Ids 0x1fd..0x208: free in Cobalt (the DJ
- * kill / filter-reset buttons end at 0x1fc, the PC map tags start at 0x20b)
- * and below 0x20a, so the audio core's MIDI learn table holds them. Free in
- * the stock definition table: to be confirmed by tests/test_saturation.py
- * against the official image. */
-#define DUCK1_SRC 0x1fdu
-#define DUCK2_SRC 0x203u
+ * FX2 (reverb set, cell 0x15). Ids free both in the stock definition table
+ * (tools/duck_free_ids.py on the official 1.5.2 image; test_saturation.py
+ * checks) and in Cobalt, below 0x20a so the audio core's MIDI learn table
+ * holds them. Not contiguous: most of 0x1f2..0x209 is taken in stock. */
 #define DUCK_IDS 6u
-#define DUCK_ID(fx,which) ((fx)?DUCK2_SRC+(which):DUCK1_SRC+(which))   /* which: Src, Thresh, Depth, Attack, Hold, Release */
-#define DUCK_IS1(id) ((unsigned)(id)-DUCK1_SRC<DUCK_IDS)
-#define DUCK_IS2(id) ((unsigned)(id)-DUCK2_SRC<DUCK_IDS)
+#define DUCK_ID1(w) ((w)==0?0x1e1u:(w)==1?0x1e2u:(w)==2?0x1e3u:(w)==3?0x1e4u:(w)==4?0x1e5u:0x1f5u)   /* FX1: Src, Thresh, Depth, Attack, Hold, Release */
+#define DUCK_ID2(w) ((w)==0?0x1f6u:(w)==1?0x151u:(w)==2?0x152u:(w)==3?0x153u:(w)==4?0x154u:0x156u)   /* FX2 */
+#define DUCK_ID(fx,w) ((fx)?DUCK_ID2(w):DUCK_ID1(w))   /* a constant expression with constant arguments */
+static const unsigned short duck_ids[2][6]={
+    {DUCK_ID1(0),DUCK_ID1(1),DUCK_ID1(2),DUCK_ID1(3),DUCK_ID1(4),DUCK_ID1(5)},
+    {DUCK_ID2(0),DUCK_ID2(1),DUCK_ID2(2),DUCK_ID2(3),DUCK_ID2(4),DUCK_ID2(5)}};
+/* Which setting an id is for this FX (0..5), or -1. */
+static inline int duck_which(unsigned fx,unsigned id) {
+    for(unsigned i=0;i<DUCK_IDS;i++)if(duck_ids[fx][i]==id)return (int)i;
+    return -1;
+}
+#define DUCK_IS1(id) (duck_which(0,(id))>=0)
+#define DUCK_IS2(id) (duck_which(1,(id))>=0)
 #define DUCK_IS(id) (DUCK_IS1(id) || DUCK_IS2(id))
 /* Src: Off, a track's level (T1..T12), the transport clock (1/16 .. 1 bar,
  * while it plays) or a MIDI note-on on one channel (stock sidechain's three

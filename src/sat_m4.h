@@ -154,8 +154,8 @@ void sg_defaults_ui(void *set,unsigned id,int value) {
         {SG_SAT,350},{SG_SIZE,600},{SG_DIFF,750},{SG_MOD,250},
         {SG_RATE,200},{SG_HICUT,5500},{SG_LOCUT,120},
         /* FX2 duck (duck_params.h): Off */
-        {DUCK2_SRC,DUCK_SRC_OFF},{DUCK2_SRC+1,DUCK_THR_DEFAULT},{DUCK2_SRC+2,DUCK_DEPTH_DEFAULT},
-        {DUCK2_SRC+3,DUCK_ATTACK_DEFAULT},{DUCK2_SRC+4,DUCK_HOLD_DEFAULT},{DUCK2_SRC+5,DUCK_RELEASE_DEFAULT}
+        {DUCK_ID(1,0),DUCK_SRC_OFF},{DUCK_ID(1,1),DUCK_THR_DEFAULT},{DUCK_ID(1,2),DUCK_DEPTH_DEFAULT},
+        {DUCK_ID(1,3),DUCK_ATTACK_DEFAULT},{DUCK_ID(1,4),DUCK_HOLD_DEFAULT},{DUCK_ID(1,5),DUCK_RELEASE_DEFAULT}
     };
     for(unsigned i=0;i<sizeof(defaults)/sizeof(defaults[0]);i++)
         STOCK_ADD(set,defaults[i].id,defaults[i].value);
@@ -172,8 +172,8 @@ void dly_defaults(void *set) {
         {B_BLUR,500},{B_DRIFT,0},{B_TONE,750},{B_LEVEL,475},   /* G34: Flux Level -5% */
         {S_SHIFT,832},{S_SPREAD,0},   /* G33: Spiral, about +77 Hz a repeat (was 700, +5 Hz) */
         /* FX1 duck (duck_params.h): Off */
-        {DUCK1_SRC,DUCK_SRC_OFF},{DUCK1_SRC+1,DUCK_THR_DEFAULT},{DUCK1_SRC+2,DUCK_DEPTH_DEFAULT},
-        {DUCK1_SRC+3,DUCK_ATTACK_DEFAULT},{DUCK1_SRC+4,DUCK_HOLD_DEFAULT},{DUCK1_SRC+5,DUCK_RELEASE_DEFAULT}
+        {DUCK_ID(0,0),DUCK_SRC_OFF},{DUCK_ID(0,1),DUCK_THR_DEFAULT},{DUCK_ID(0,2),DUCK_DEPTH_DEFAULT},
+        {DUCK_ID(0,3),DUCK_ATTACK_DEFAULT},{DUCK_ID(0,4),DUCK_HOLD_DEFAULT},{DUCK_ID(0,5),DUCK_RELEASE_DEFAULT}
     };
     for(unsigned i=0;i<sizeof(defaults)/sizeof(defaults[0]);i++)
         STOCK_ADD(set,defaults[i].id,defaults[i].value);

@@ -18,7 +18,8 @@ static void duck_param(struct duck_bank *b,unsigned fx,unsigned which,int32_t va
 /* An FX1 duck setting from the delay's queue. */
 void duck_event1(unsigned id,int32_t value) {
     struct duck_bank *b=duck_bank_checked();
-    if(b && DUCK_IS1(id))duck_param(b,0,id-DUCK1_SRC,value);
+    int w=duck_which(0,id);
+    if(b && w>=0)duck_param(b,0,(unsigned)w,value);
 }
 /* The block from the allocator, once per boot (delay constructor). Never
  * asks past the arena's limit: the stock allocator asserts there. Settings
@@ -131,7 +132,7 @@ unsigned duck_reverb(uint8_t *obj,void *ctx,duck_node_fn inner) {
         void *q=((void *(*)(void *,unsigned))0x080532d5u)(ctx,*(uint32_t *)(obj+0x18));
         struct duck_event ev;
         for(unsigned i=0;((int (*)(void *,unsigned,void *))0x0804e1b9u)(q,i,&ev);i++)
-            if(ev.type==0x39 && DUCK_IS2(ev.id))duck_param(b,1,ev.id-DUCK2_SRC,ev.value);
+            if(ev.type==0x39){int w=duck_which(1,ev.id);if(w>=0)duck_param(b,1,(unsigned)w,ev.value);}
     }
     if(!b || (!duck_on(&b->fx[1]) && b->fx[1].gain==1.f))return inner(obj,ctx);
     struct duck_proxy *p=&b->proxy;

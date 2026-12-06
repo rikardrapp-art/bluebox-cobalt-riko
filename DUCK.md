@@ -6,7 +6,7 @@ Branch `duck`. Self-contained so it can be reverted as one commit.
 
 | File | Role |
 |---|---|
-| `src/duck_params.h` | Parameter ids 0x1fd..0x208, source list, ranges, defaults |
+| `src/duck_params.h` | Parameter ids (FX1 0x1e1..0x1e5, 0x1f5; FX2 0x1f6, 0x151..0x154, 0x156), source list, ranges, defaults |
 | `src/duck.h` | DSP: envelope (linear attack, hold, exponential release), gain ramp per block. No hardware access |
 | `src/duck_m7.h` | M7 glue shared by the payloads: state layout, backup-SRAM link, key / MIDI helpers |
 | `src/duck_engine_m7.c` | Engine called by the delay payload: settings, allocation, FX1 duck, FX2 proxy node. Own M7 payload (`src/duck7.ld`, 0x0808A100) |
@@ -34,7 +34,7 @@ M4: `pc_m4.c` (definitions, Duck pages as edit-page cells 0x1d / 0x1e, A on FX p
 
 ## To check on the official image / hardware
 
-1. `tests/run_checks.py`: ids 0x1fd..0x208 free in stock (new check in `test_saturation.py`), defaults, cave sizes.
+1. `tests/run_checks.py`: duck ids free in stock (new check in `test_saturation.py`), defaults, cave sizes.
 2. A on FX1 / FX2 opens the Duck page and A returns (stock may already use A there; then the page needs another way in).
 3. Scenes capacity (`SC_MAX` 768) still holds all items with the twelve new ones.
 4. Sound: Track, Clock and MIDI sources on both FX; no clicks; CPU meter.
