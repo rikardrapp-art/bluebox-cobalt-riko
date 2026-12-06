@@ -51,12 +51,14 @@ static int64_t markers_position(void) {
     return *(int64_t *)(MK_SESSION+0x73e0u);
 }
 
-/* MARK: a marker on the nearest beat; one already there is removed. */
+/* MARK: a marker on the nearest bar (the transport page stays on whole bars
+ * for gear on MIDI clock); one already there is removed. Stored as beats, so
+ * finer markers can come later. */
 static void markers_toggle(int64_t at) {
     int32_t beats[MARKERS_MAX];
     markers_read(beats);
     int32_t a=at<0 ? 0 : at>0x3fffffff ? 0x3fffffff : (int32_t)at;   /* ticks fit 32 bits */
-    int32_t beat=(a+MARKERS_BEAT/2)/MARKERS_BEAT;
+    int32_t beat=(a+MK_BAR/2)/MK_BAR*4;
     for(unsigned i=0;i<MARKERS_MAX;i++)
         if(beats[i]==beat){beats[i]=-1;markers_write(beats);return;}
     for(unsigned i=0;i<MARKERS_MAX;i++)
@@ -77,12 +79,9 @@ static int64_t markers_next(int64_t from,int dir) {
     return best;
 }
 
-/* One knob step for IN / OUT: the next whole bar or marker. */
+/* One knob step for IN / OUT on the transport page: the next whole bar. */
 static int64_t markers_step(int64_t from,int dir) {
     int32_t f=from<0 ? 0 : from>0x3fffffff ? 0x3fffffff : (int32_t)from;
-    int64_t bar=dir>0 ? (int64_t)(f/MK_BAR+1)*MK_BAR : (f>0 ? (int64_t)((f-1)/MK_BAR)*MK_BAR : 0);
-    int64_t m=markers_next(from,dir);
-    if(m>=0 && (dir>0 ? m<bar : m>bar))bar=m;
-    return bar<0 ? 0 : bar;
+    return dir>0 ? (int64_t)(f/MK_BAR+1)*MK_BAR : (f>0 ? (int64_t)((f-1)/MK_BAR)*MK_BAR : 0);
 }
 #endif

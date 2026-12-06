@@ -538,16 +538,19 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
 ```
 
 - **IN / OUT** (the stock Punch In / Out) is one range: PUNCH records only
-  inside it, LOOP plays it over and over. The IN and OUT knobs stop at every
-  bar and at every marker.
+  inside it, LOOP plays it over and over. The IN and OUT knobs move one whole
+  bar per step from where the point is. Everything on this page is on whole
+  bars, so gear on the bluebox MIDI clock stays in time.
 - **PUNCH** turns punch recording on or off (both stock punch enables).
 - **LOOP** loops between IN and OUT, with or without PUNCH. With both, a
   recording started before IN starts at IN, one started inside the loop
   waits for the next lap; one lap is recorded, then it plays on.
-- **MARK** puts a marker on the nearest beat where you are (playing or
+- **MARK** puts a marker on the nearest bar where you are (playing or
   stopped); on a marker, MARK removes it. Up to 8 per project, saved with it.
 - **<** / **>** jump to the previous / next marker (< before the first one
-  goes to the start).
+  goes to the start). Stopped, the cursor moves at once. Playing, the jump
+  happens at the next bar line and keeps the place in the bar, so the beat
+  runs on; < goes to the marker before the bar you are in.
 
 ## Scenes
 

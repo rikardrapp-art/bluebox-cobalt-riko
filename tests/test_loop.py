@@ -60,7 +60,7 @@ check(all(bl_target(patched,a)==L7['loop_start_shim'] for a in (0x80586c0,0x8058
 # transport node stores ids 0x184/0x185 (T+0x168/T+0x170, ticks).
 T=0xc0100000;POS=0x24000100;OFF=0x24000200;LEN=0x24000204
 BAR=3840
-def line(u,on,magic=MAGIC):u.mem_write(LINE,struct.pack('<IIII16x',magic,on,1,0))
+def line(u,on,magic=MAGIC,jump_to=0,jump_from=0):u.mem_write(LINE,struct.pack('<IIIIII8x',magic,on,1,0,jump_to,jump_from))
 def transport(image=patched,pin=0,pout=0,punch=0,start=0,on=None,tempo=None,record=False):
  u=machine(image,double=True);call(u,0x805808c,T)
  if tempo:u.mem_write(T+0x13c,struct.pack('<f',tempo))
@@ -120,4 +120,21 @@ check((s_t,s_rec)==(p_t,p_rec),'Loop Off: punch recording identical to stock')
 s_t,s_rec=run(transport(stock,pin=BAR,pout=3*BAR,punch=0,record=True),9000,stock,gate=True)
 p_t,p_rec=run(transport(pin=BAR,pout=3*BAR,punch=0,on=1,record=True),9000,gate=True)
 check(take(p_rec)==9000*32 and take(s_rec)==9000*32,'punch off: records every block, as stock (overwrite per lap is a later step)')
+# Marker jumps while playing (MARKERS.md): asked in bar jump_from, done as the
+# position leaves that bar, to the target bar at the same place in the bar.
+ref=run(transport(stock,0,0),15000,stock)
+cross=[i for i in range(1,len(ref)) if ref[i]//BAR!=ref[i-1]//BAR]
+u=transport(pin=0,pout=0,on=(0,MAGIC));line(u,0,jump_to=6,jump_from=2)
+t=run(u,12000);j=cross[2]
+check(t[:j]==ref[:j] and t[j]==5*BAR+ref[j]%BAR and all(b>a for a,b in zip(t[j:],t[j+1:])),'jump asked in bar 3: leaving it, the position goes to bar 6 at the same place in the bar (%d -> %d)'%(ref[j],t[j]))
+check(len([i for i in range(1,len(t)) if t[i]<t[i-1] or t[i]-t[i-1]>100])==1,'one jump only, even before the M4 clears the request')
+u=transport(pin=0,pout=0,on=(0,MAGIC));line(u,0,jump_to=1,jump_from=3)
+t=run(u,15000);j=cross[3]
+check(t[:j]==ref[:j] and t[j]==ref[j]%BAR and t[j+1]>t[j],'back jump asked in bar 4: to bar 1 when bar 4 ends')
+u=transport(pin=0,pout=2*BAR,on=(1,MAGIC));line(u,1,jump_to=8,jump_from=1)
+t=run(u,9000);j=cross[1]
+check(t[j]==7*BAR+ref[j]%BAR and max(t[j:])>=7*BAR,'a marker jump wins over the loop end in the same bar line')
+u=transport(pin=0,pout=0);line(u,0,jump_to=6,jump_from=0);u.mem_write(T+0x38,b'\0');s0=tick(u)
+check(set(run(u,4000))=={s0},'stopped: no jump on the M7 (the M4 moves the cursor itself)')
+check(run(transport(stock,0,0),3000,stock)==run(transport(pin=0,pout=0,on=0),3000),'no request: ticks identical to stock')
 print(H.checks,'transport loop checks passed; stream continuity, takes on SD and sound need hardware.')

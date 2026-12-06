@@ -20,13 +20,19 @@ som PUNCH, LOOP och (sida 2) COPY, CUT och FADE använder.
 Rader på cirka 42 px (9 mm). Sidbyte med A (eller en flik i rubrikraden om
 A är upptagen) kommer med sida 2. Flatten och Clean up hör till stockens B-sida.
 
+Beslutat för sida 2 (inte byggt): **SNAP** (Bar, 1/4, 1/8, 1/16, Off) styr
+IN/OUT-rattarna där; slås LOOP eller PUNCH på med IN/OUT mitt i en takt
+avrundas de till närmaste takt. Edit gäller **ett valt spår**: ett tryck på
+en rad i tidslinjen flyttar markören (som stock) och väljer spåret (den röda
+rutan i stock är arm, inte val, så valet behöver en egen markering).
+
 ## Sida 1
 
 - **IN / OUT** är stockens Punch In / Punch Out (`session+0x73f0/0x73f8`,
   id 0x184/0x185). Rubrikerna byts till IN och OUT. Rattarna (2, 3) tar lika
-  många steg som stock, men varje steg går till nästa hela takt **eller
-  marker**. Stock sätter värdet till rattens taktantal; sidan stegar från det
-  sparade värdet.
+  många steg som stock men stegar **hela takter från där punkten står**
+  (stock sätter värdet till rattens eget taktantal). Hela sidan är i hela
+  takter, för maskiner på MIDI-klocka; finare steg (snap) kommer på sida 2.
 - **PUNCH** slår av/på båda stockens punch-enable (0x187/0x188) och lyser
   när någon av dem är på. Stockens två Enable-knappar kopplas loss från sina
   kolumner (ritas inte, kan inte tryckas).
@@ -55,4 +61,4 @@ A är upptagen) kommer med sida 2. Flatten och Clean up hör till stockens B-sid
 1. Sidan ser ut som skissen; knapparna är lätta att träffa; rubrikerna
    visar PLAY FROM, IN, OUT.
 2. PUNCH: lyser, punch-inspelning fungerar som förut. LOOP som förut.
-3. IN/OUT-rattarna stegar som förut utan markers.
+3. IN/OUT-rattarna stegar en takt i taget från där punkten står.

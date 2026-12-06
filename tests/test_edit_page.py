@@ -76,23 +76,27 @@ def marks():
 def at(t):u.mem_write(CUR,struct.pack('<q',t))
 check(marks()==[] and all(i in [x for x,_ in kind] for i in MARK_IDS) if (kind:=[struct.unpack('<H2xi',u.mem_read(u32(u,SET+4)+8*i,8)) for i in range(struct.unpack('<H',u.mem_read(SET+10,2))[0])]) else False,'marker settings in the transport set, none set')
 at(16*BAR+2*BEAT+400);u.mem_write(APP+0x73a1,b'\0');button(0x17b)
-check(marks()==[16*4+2] and u.mem_read(APP+0x73a1,1)==b'\1','MARK sets a marker on the nearest beat (17:3), project changed')
-at(16*BAR+3*BEAT-300);button(0x17b);check(marks()==[16*4+2,16*4+3],'MARK elsewhere adds one')
-at(16*BAR+2*BEAT-100);button(0x17b);check(marks()==[16*4+3],'MARK on a marker removes it')
-for b in (4,9,13,21,26,30,34,40):at(b*BEAT);button(0x17b)
-check(len(marks())==8 and 40 not in marks(),'at most 8 markers: '+str(marks()))
-at(13*BEAT+10);button(0x17b);at(40*BEAT);button(0x17b);check(len(marks())==8 and 40 in marks() and 13 not in marks(),'with 8, removing one makes room')
-# jumps (stopped: the cursor)
-sent.clear();at(23*BEAT);button(0x17c);check(struct.unpack('<q',u.mem_read(CUR,8))[0]==26*BEAT and (0x182,26*BEAT) in sent,'> jumps to the next marker, sent to the M7 as a cursor move')
-button(0x17a);check(struct.unpack('<q',u.mem_read(CUR,8))[0]==21*BEAT,'< just on a marker goes to the one before')
-at(21*BEAT+300);button(0x17a);check(struct.unpack('<q',u.mem_read(CUR,8))[0]==9*BEAT,'< within half a beat after a marker skips it')
-at(3*BEAT);button(0x17a);check(struct.unpack('<q',u.mem_read(CUR,8))[0]==0,'< before every marker goes to the start')
-at(16*BAR+3*BEAT+1);button(0x17c);check(struct.unpack('<q',u.mem_read(CUR,8))[0]==16*BAR+3*BEAT+1,'> after the last marker does nothing')
-# playing: the engine position
-ENG=0x24070000;w32(u,0x3000a894,ENG);u.mem_write(APP+0x7408,b'\1');u.mem_write(ENG+0x78b0,struct.pack('<q',27*BEAT+100))
-at(0);button(0x17c);check(struct.unpack('<q',u.mem_read(CUR,8))[0]==30*BEAT,'playing: > jumps from the play position')
+check(marks()==[17*4] and u.mem_read(APP+0x73a1,1)==b'\1','MARK sets a marker on the nearest bar (17:3 -> 18:1), project changed')
+at(16*BAR+BEAT);button(0x17b);check(marks()==[16*4,17*4],'MARK elsewhere adds one (17:2 -> 17:1)')
+at(17*BAR-300);button(0x17b);check(marks()==[16*4],'MARK on a marker (nearest bar) removes it')
+for b in (1,2,3,5,6,7,8,9):at(b*BAR);button(0x17b)
+check(len(marks())==8 and 36 not in marks(),'at most 8 markers: '+str(marks()))
+at(3*BAR+10);button(0x17b);at(9*BAR);button(0x17b);check(len(marks())==8 and 36 in marks() and 12 not in marks(),'with 8, removing one makes room')
+M_=lambda: struct.unpack('<q',u.mem_read(CUR,8))[0]
+# stopped: the cursor moves at once (markers at bars 2,3,6,7,8,9,10,17)
+sent.clear();at(3*BAR+5);button(0x17c);check(M_()==5*BAR and (0x182,5*BAR) in sent,'stopped: > moves the cursor to the next marker now, sent to the M7')
+button(0x17a);check(M_()==2*BAR,'stopped: < goes to the marker before')
+at(BAR//2);button(0x17a);check(M_()==0,'< before every marker goes to the start')
+at(16*BAR+1);button(0x17c);check(M_()==16*BAR+1,'> after the last marker does nothing')
+# playing: a request for the M7, done at the next bar line
+ENG=0x24070000;w32(u,0x3000a894,ENG);u.mem_write(APP+0x7408,b'\1')
+def req():return struct.unpack('<II',u.mem_read(LINE+16,8))
+u.mem_write(ENG+0x78b0,struct.pack('<q',3*BAR+2*BEAT));at(0);sent.clear();button(0x17c)
+check(req()==(5+1,3) and M_()==0 and not sent,'playing in bar 4: > asks the M7 for bar 6 when bar 4 ends; no cursor move now')
+button(0x17a);check(req()==(2+1,3),'playing in bar 4: < asks for the marker before bar 4 (bar 3)')
+u.mem_write(ENG+0x78b0,struct.pack('<q',1*BAR+BEAT));button(0x17a);check(req()==(0+1,1),'playing in bar 2, no marker before: < asks for the start')
 u.mem_write(APP+0x7408,b'\0')
-# IN / OUT knobs stop at bars and markers
+# IN / OUT knobs: whole bars
 def knob(k,delta):
  u.mem_write(EV,struct.pack('<H10xIh14x',50,k,delta));call(u,L['edit_page_notify'],V,EV)
 def pin():return struct.unpack('<q',u.mem_read(IN,8))[0]
@@ -103,21 +107,12 @@ def knob_run(q,fn,k,start,addr):
  for d in DELTAS:
   q.mem_write(EV,struct.pack('<H10xIh14x',50,k,d));call(q,fn,V,EV);out.append((struct.unpack('<q',q.mem_read(addr,8))[0],struct.unpack('<i',q.mem_read(model+12,4))[0]))
  return out
-def stops(start,n,dir,marks_):
- p=start
- for _ in range(abs(n)):
-  bar=(p//BAR+1)*BAR if dir>0 else (max(p-1,0)//BAR)*BAR
-  ms=[m*BEAT for m in marks_ if (m*BEAT>p if dir>0 else m*BEAT<p)]
-  if ms:bar=min(bar,min(ms)) if dir>0 else max(bar,max(ms))
-  p=max(bar,0)
- return p
-ref=knob_run(s,0x8130ed9,2,4*BAR,IN)  # stock: IN = the model's bar count
-m=marks()
+ref=knob_run(s,0x8130ed9,2,4*BAR,IN)  # stock: IN = the knob's own bar count
 got=[p for p,_ in knob_run(u,L['edit_page_notify'],2,4*BAR,IN)]
 steps=[b-a for a,b in zip([0]+[v for _,v in ref],[v for _,v in ref])]
 exp=[];p=4*BAR
-for n in steps:p=stops(p,n,1 if n>0 else -1,m);exp.append(p)
-check(got==exp and any(x%BAR for x in got),'IN knob: as many steps as stock, each to the next bar or marker: '+str([(x//BAR+1,x%BAR//BEAT+1) for x in got]))
+for n in steps:p=max(p+n*BAR,0);exp.append(p)
+check(got==exp and all(x%BAR==0 for x in got),'IN knob with markers set: as many steps as stock, whole bars from where IN is: '+str([x//BAR+1 for x in got]))
 for i,k in enumerate(MARK_IDS):call(u,0x8120264,SET,k,0)
 # no markers: stock sets the knob's bar count (the model starts at bar 1 when the page opens);
 # the page steps from the stored point, the same steps
@@ -128,7 +123,7 @@ check(g_in==r_in and g_out==r_out,'no markers, from bar 1: IN and OUT knobs exac
 u.mem_write(IN,struct.pack('<q',3*BAR));u.mem_write(EV,struct.pack('<H10xIh14x',50,0,800));call(u,L['edit_page_notify'],V,EV)
 check(struct.unpack('<q',u.mem_read(IN,8))[0]==3*BAR,'Play From knob leaves IN alone (stock path)')
 # draw
-call(u,0x8120264,SET,MARK_IDS[0],(9+1)|((21+1)<<15))
+call(u,0x8120264,SET,MARK_IDS[0],(8+1)|((20+1)<<15))
 FB=0xc0180000;CTX=0x24012000;SURF=CTX+0x100
 def fill(q):
  col=q.reg_read(UC_ARM_REG_R1);r=q.reg_read(UC_ARM_REG_R2)

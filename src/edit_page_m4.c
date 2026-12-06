@@ -10,9 +10,10 @@
  * PUNCH and LOOP (and later the edits) use. PUNCH sets both stock punch
  * enables; LOOP is Loop On (loop_params.h). MARK sets a marker at the play
  * position, or removes the one there; < and > jump to the previous / next
- * marker (< with none before goes to the start) the way a touch on the
- * timeline moves the cursor. The IN and OUT knobs stop at every bar and at
- * every marker.
+ * marker (< with none before goes to the start): stopped at once, the way
+ * a touch on the timeline moves the cursor; playing at the next bar line.
+ * Everything here is on whole bars (gear on MIDI clock); the IN and OUT
+ * knobs step whole bars from where the point is.
  *
  * Stock EDIT view (built by 0x08130bbc into the UI root at +0x126000, 0x4538
  * bytes, no room left): three column groups at +0x3188/+0x338c/+0x3590
@@ -131,18 +132,34 @@ void edit_page_layout(uint8_t *view) {
     r[0]=xo;r[1]=y3;r[2]=wo;r[3]=h;BUTTON_RECT(button(B_NEXT),r);
 }
 
+/* Stopped: the cursor moves now. Playing: the M7 jumps when the play
+ * position leaves its bar, keeping its place in the bar (loop_params.h), so
+ * gear on MIDI clock stays in time. < goes to the marker before the current
+ * bar (or the start), > to the next marker. */
 static void jump(int dir) {
     struct transport t;
     read_t(&t);
+    if(!SESSION[0x7408]) {
+        int64_t to=markers_next(t.cursor,dir);
+        if(to<0) {
+            if(dir>0)return;
+            to=0;
+        }
+        t.cursor=to;
+        T_WRITE(SESSION,&t);
+        return;
+    }
     int64_t at=markers_position();
-    /* < just after a marker (half a beat) goes to the one before it */
-    int64_t to=markers_next(dir<0 ? at-MARKERS_BEAT/2 : at,dir);
+    int32_t bar=(int32_t)(at<0 ? 0 : at>0x3fffffff ? 0x3fffffff : at)/MK_BAR;
+    int64_t to=markers_next(dir<0 ? (int64_t)bar*MK_BAR : at,dir);
     if(to<0) {
-        if(dir>0)return;
+        if(dir>0 || !bar)return;
         to=0;
     }
-    t.cursor=to;
-    T_WRITE(SESSION,&t);
+    volatile struct loop_line *l=LOOP_LINE;
+    l->jump_to=0;
+    l->jump_from=(uint32_t)bar;
+    l->jump_to=(uint32_t)((int32_t)to/MK_BAR)+1u;
 }
 
 /* Vtable slot 12 (0x0814b9fc): button events. */
@@ -174,7 +191,7 @@ int edit_page_event(uint8_t *view,const uint8_t *ev) {
 }
 
 /* IN / OUT knobs (2, 3): the stock model counts the turn; each step moves
- * to the next bar or marker. */
+ * one whole bar from where the point is (stock sets the knob's own count). */
 static void knob(uint8_t *view,unsigned k,int delta) {
     uint8_t *model=view+(k==2u ? 88u : 120u);
     KNOB_MODEL(model,delta);

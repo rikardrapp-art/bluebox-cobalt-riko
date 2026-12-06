@@ -3,7 +3,8 @@
  * - loop_set_defaults: chained on the transport set's last stock default
  *   (Clk Out R, 0x081209ce), so new and old projects get Loop Off.
  * - loop_sync: from the main loop; copies Loop On to the backup-SRAM line
- *   the M7 reads (loop_params.h) when it changes. */
+ *   the M7 reads (loop_params.h) when it changes, and ends a marker jump
+ *   request once it is done. */
 #include "loop_params.h"
 #include "markers_params.h"
 typedef void (*loop_enum_fn)(void *,unsigned,const char *,const char *const *,unsigned,const char *);
@@ -27,6 +28,14 @@ static void loop_sync(void) {
     int (*get)(void *,unsigned)=(int (*)(void *,unsigned))0x08120235u;
     uint32_t on=get(set,LOOP_ID_ON)?1u:0u;
     volatile struct loop_line *l=LOOP_LINE;
+    /* a marker jump request ends once the position left its bar (the M7
+     * jumps there) or the transport stopped */
+    if(l->jump_to) {
+        uint8_t *session=(uint8_t *)0x300173d0u;
+        uint8_t *e=*(uint8_t **)0x3000a894u;
+        int64_t pos=session[0x7408] && e ? *(volatile int64_t *)(e+0x78b0u) : -1;
+        if(pos<0 || (uint32_t)((int32_t)pos/LOOP_BAR)!=l->jump_from)l->jump_to=0;
+    }
     if(l->magic==LOOP_MAGIC && l->on==on)return;
     l->magic=0;
     l->on=on;l->seq++;

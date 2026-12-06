@@ -56,12 +56,16 @@
 #define I64(o) (*(volatile int64_t *)(T+(o)))
 #define I32(o) (*(volatile int32_t *)(T+(o)))
 
-static int loop_on(void) {
+static volatile struct loop_line *loop_line(void) {
     backup_enable();
     SCB_DCIMVAC=(uint32_t)LOOP_LINE;          /* the M4 writes this line */
     __asm volatile("dsb\nisb":::"memory");
     volatile struct loop_line *l=LOOP_LINE;
-    return l->magic==LOOP_MAGIC && l->on;
+    return l->magic==LOOP_MAGIC ? l : 0;
+}
+static int loop_on(void) {
+    volatile struct loop_line *l=loop_line();
+    return l && l->on;
 }
 /* Playing, Loop On and a window PUNCH IN < PUNCH OUT. */
 static int loop_active(uint8_t *T) {
@@ -73,8 +77,24 @@ static int32_t samples_to(uint8_t *T,unsigned field) {
     return (int32_t)(s-I64(T_SAMPLES));
 }
 
+/* A marker jump asked while playing (MARKERS.md): when the position leaves
+ * the bar it was asked in, it moves to the target bar, keeping its place in
+ * the bar, so the beat and the clock run on. Ticks fit 32 bits. */
+static int marker_jump(uint8_t *T,int64_t before) {
+    volatile struct loop_line *l=loop_line();
+    if(!l || !l->jump_to || !T[T_PLAYING])return 0;
+    int32_t now=(int32_t)I64(T_TICK),was=(int32_t)before;
+    if(was<0 || now<0 || (uint32_t)(was/LOOP_BAR)!=l->jump_from || now/LOOP_BAR==was/LOOP_BAR)return 0;
+    int64_t to=(int64_t)(l->jump_to-1u)*LOOP_BAR+now%LOOP_BAR;
+    I64(T_LAST_SEEK)=INT64_MIN;
+    TR_SEEK(T,&to);
+    return 1;
+}
+
 void loop_step(uint8_t *T,int frames) {
+    int64_t before=I64(T_TICK);
     TR_STEP(T,frames);
+    if(marker_jump(T,before))return;
     if(!loop_active(T))return;
     int64_t start=I64(T_PUNCH_IN),end=I64(T_PUNCH_OUT);
     int64_t tick=I64(T_TICK);

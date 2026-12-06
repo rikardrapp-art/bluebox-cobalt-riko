@@ -12,7 +12,12 @@
  * Freeze controls end at 0xee0, the CPU meter starts at 0xf00). Written only
  * by the M4 (no D-cache); the M7 invalidates before reading.
  * ui_button: M4-only, the EDIT page buttons (edit_page_m4.c). */
-struct loop_line {uint32_t magic;uint32_t on;uint32_t seq;uint32_t ui_button;uint32_t spare[4];};
+#define LOOP_BAR 3840          /* ticks per 4/4 bar, as the stock EDIT counts */
+/* jump_to / jump_from: a marker jump while playing (MARKERS.md). jump_to =
+ * target bar + 1 (0: none), jump_from = the bar it was asked in; the M7 jumps
+ * when the play position leaves that bar, the M4 clears the request once the
+ * position is in another bar or the transport stops. */
+struct loop_line {uint32_t magic;uint32_t on;uint32_t seq;uint32_t ui_button;uint32_t jump_to;uint32_t jump_from;uint32_t spare[2];};
 #define LOOP_LINE ((volatile struct loop_line *)0x38800ee0u)
 #define LOOP_MAGIC 0x4c4f4f51u   /* "LOOQ": punch-point layout */
 #ifdef __cplusplus
