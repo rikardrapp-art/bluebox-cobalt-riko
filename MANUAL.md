@@ -597,6 +597,7 @@ TOOLS → **User Settings** (tap it, or press B with it selected; B goes back):
 | Dim No Input | `On` (default): tracks with no input selected are greyed on the track headers. `Off`: no greying |
 | Track Knob 8 | `Gate` (default): TRACK's eighth knob is the Gate threshold. `OUT3`: it stays the stock OUT3 send. This setting only applies in OUT2 Mode Mono, and there A reaches the other one on a third TRACK page |
 | Hide DEFAULT | `On`: the template project (below) is left out of the PROJ list |
+| Auto Disarm | `On`: when a recording stops, every armed track is disarmed. `Off` (default): tracks stay armed, as stock |
 
 **New-project template.** Save a project named `DEFAULT` (any case; a
 computer-made `_DEFAULT` works too). From then on, PROJ → File → **New**

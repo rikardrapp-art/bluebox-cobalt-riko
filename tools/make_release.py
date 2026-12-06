@@ -208,13 +208,20 @@ for at in (0x0804fa24,0x0804fb7e,0x08055902,0x0805762e):
     add('recorder punch gate goes through the loop',at,branch(at,0x08058868),branch(at,lps['loop_gate']))
 # L2: LOOP column on EDIT (M4 payload loop4 after the M7 loop code).
 loopui=(ROOT/'build'/'loop4.bin').read_bytes()
-if len(loopui)>0x1800:raise ValueError('loop EDIT code cave too large')
+if len(loopui)>0x1000:raise ValueError('loop EDIT code cave too large')
 lpu={f[2]:int(f[0],16) for line in (ROOT/'build'/'loop4.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M4 EDIT loop column code',0x0809a800,bytes(len(loopui)),loopui)
 add('EDIT view built with the loop column',0x08134a98,branch(0x08134a98,0x08130bbc),branch(0x08134a98,lpu['loop_edit_build']))
 add('EDIT layout with four columns',0x08130f20,branch(0x08130f20,0x08130e24),branch(0x08130f20,lpu['loop_edit_layout']))
 add('EDIT button events pass the loop column',0x0814b9fc,struct.pack('<I',0x0813041d),struct.pack('<I',lpu['loop_edit_event']|1))
 add('EDIT knobs and refresh pass the loop column',0x0814ba00,struct.pack('<I',0x08130ed9),struct.pack('<I',lpu['loop_edit_notify']|1))
+# Auto Disarm (DISARM.md): after the record stop on a transport stop, armed
+# tracks are disarmed when the User Settings row is On.
+disarm=(ROOT/'build'/'disarm4.bin').read_bytes()
+if len(disarm)>0x800:raise ValueError('Auto Disarm code cave too large')
+dsy={f[2]:int(f[0],16) for line in (ROOT/'build'/'disarm4.symbols').read_text().splitlines() if len(f:=line.split())==3}
+add('M4 Auto Disarm code',0x0809b800,bytes(len(disarm)),disarm)
+add('record stop on transport stop goes through Auto Disarm',0x08126188,branch(0x08126188,0x08125fe8),branch(0x08126188,dsy['disarm_rec_stop']))
 add('output node phones auto process pointer',0x0806aa00,struct.pack('<I',0x0804e21d),struct.pack('<I',cues['cue_out_process']|1))
 add('mixer node process pointer records the mixer',0x0806af38,struct.pack('<I',0x0804fbad),struct.pack('<I',cues['cue_mixer_process']|1))
 add('Phones Src three choices',0x081358dc,bytes.fromhex('0223'),bytes.fromhex('0323'))
@@ -520,6 +527,7 @@ manifest['synth_experiment']=dict(tools='Cblt 1.3',engines=['Plaits Virtual Anal
 manifest['symbols']['cue7']=cues
 manifest['symbols']['loop7']=lps
 manifest['symbols']['loop4']=lpu
+manifest['symbols']['disarm4']=dsy
 manifest['symbols']['cue4']=cue4
 manifest['symbols']['dj7']=djs
 manifest['symbols']['dj4']=dj4

@@ -17,7 +17,7 @@ a,old=definitions(stock);b,new=definitions(patched)
 lo=0x43*28;hi=lo+28
 check(old[lo:hi]==bytes(28),'native desktop definition slot 0x43 is unused in stock')
 check(all(old[i*28:(i+1)*28]==bytes(28) for i in DUCK),'FX duck definition slots are unused in stock')
-check(all(old[i*28:(i+1)*28]==new[i*28:(i+1)*28] for i in range(523) if i not in [0x43,0x3a,0x3d,0x4a,0x4b,0x155,*range(0x1a0,0x1d6),*range(0x1d7,0x1df),0x178,0x110,0x111,0x1e8,0x1e9,0x1ea,*range(0x18d,0x19c),*range(0x19c,0x1a0),0x1e6,0x1e7,0x1eb,0x1ec,0x1ed,0x1ee,0x1ef,0x1df,0x1e0,*DUCK,0x17d]),'native parameter definitions outside the declared extensions (including Tape Lo C and declared insert and synth IDs, Phones Src AUTO 0x178, Clk Out L/R 0x110/0x111, Track Knob 8 0x1e8, FX duck ids, transport Loop 0x17d) are preserved')
+check(all(old[i*28:(i+1)*28]==new[i*28:(i+1)*28] for i in range(523) if i not in [0x43,0x3a,0x3d,0x4a,0x4b,0x155,*range(0x1a0,0x1d6),*range(0x1d7,0x1df),0x178,0x110,0x111,0x1e8,0x1e9,0x1ea,*range(0x18d,0x19c),*range(0x19c,0x1a0),0x1e6,0x1e7,0x1eb,0x1ec,0x1ed,0x1ee,0x1ef,0x1df,0x1e0,*DUCK,0x17d,0x157]),'native parameter definitions outside the declared extensions (including Tape Lo C and declared insert and synth IDs, Phones Src AUTO 0x178, Clk Out L/R 0x110/0x111, Track Knob 8 0x1e8, FX duck ids, transport Loop 0x17d, Auto Disarm 0x157) are preserved')
 id,kind=struct.unpack('<HB',new[lo:lo+3]);label=u32(b,0xc0010000+lo+4);key=u32(b,0xc0010000+lo+24)
 def string(u,p):return bytes(u.mem_read(p,64)).split(b'\0')[0]
 check(id==0x43 and kind==8 and string(b,label)==b'Saturate:','native knob definition has expected id/type/label')
