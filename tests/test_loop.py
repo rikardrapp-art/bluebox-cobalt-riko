@@ -25,6 +25,32 @@ def kind8(image):
 a,_=kind8(stock);b,cap=kind8(patched)
 check([i for i,_ in b[:14]]==[i for i,_ in a] and b[14:]==[(LOOP_ON,0),(LOOP_FROM,1),(LOOP_TO,5)],'transport set: stock entries kept, then Loop Off, From 1, To 5')
 check(len(b)<cap,'transport set entries fit its allocation')
+# Native project save and load of the transport set (XML objects stubbed as a
+# storage boundary, as in test_delay_ui.py).
+u=machine();heap=[0xc0010000]
+def allocate(u):
+ a=heap[0];heap[0]=(a+u.reg_read(UC_ARM_REG_R0)+15)&~15;u.reg_write(UC_ARM_REG_R0,a)
+stub(u,0x8103128,allocate);call(u,0x8134cb8,0);call(u,0x8120abc)
+SET=0x24020000;XML=0x24050000;VTY=0x24021000;VXML=0x24051000
+u.mem_write(0x24010000,b'\x08');call(u,0x81202b8,SET,0x24010000)
+for id,v in ((LOOP_ON,1),(LOOP_FROM,9),(LOOP_TO,17)):call(u,0x8120264,SET,id,v)
+w32(u,SET,VTY);w32(u,VTY,0x80dfe01);stub(u,0x80dfe00,lambda u:u.reg_write(UC_ARM_REG_R0,8))
+w32(u,XML,VXML);w32(u,VXML,0x80dfe11);stub(u,0x80dfe10,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
+saved={};last=['']
+stub(u,0x8107b16,lambda u:u.reg_write(UC_ARM_REG_R0,XML));stub(u,0x8106c92,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
+def property_key(u):last[0]=cs(u,u.reg_read(UC_ARM_REG_R1)).decode();u.reg_write(UC_ARM_REG_R0,XML)
+stub(u,0x81074dc,property_key);stub(u,0x8106dc6,lambda u:saved.update({last[0]:u.reg_read(UC_ARM_REG_R1)}));stub(u,0x8106dba,lambda u:None)
+call(u,0x8120b84,XML,XML,SET)
+check(saved.get('transloopen')==1 and saved.get('transloopfrom')==9 and saved.get('transloopto')==17 and 'transplayfrom' in saved,'project writer saves Loop, From and To next to the transport keys')
+for id in (LOOP_ON,LOOP_FROM,LOOP_TO):call(u,0x8120264,SET,id,0)
+stub(u,0x81074a6,lambda u:u.reg_write(UC_ARM_REG_R0,0));stub(u,0x8106ae8,lambda u:u.reg_write(UC_ARM_REG_R0,XML))
+def find_property(u):
+ key=cs(u,u.reg_read(UC_ARM_REG_R1)).decode();last[0]=key;u.reg_write(UC_ARM_REG_R0,XML if key in saved else 0)
+stub(u,0x810747c,find_property)
+def read_integer(u):w32(u,u.reg_read(UC_ARM_REG_R1),saved[last[0]]);u.reg_write(UC_ARM_REG_R0,0)
+stub(u,0x8106d9e,read_integer);call(u,0x8120c3c,XML,SET)
+check([call(u,0x8120234,SET,i) for i in (LOOP_ON,LOOP_FROM,LOOP_TO)]==[1,9,17],'project reader restores Loop On, From 9, To 17')
+del u
 check(bytes(patched[0x8051ec4-0x8040000:0x8051ec8-0x8040000])!=bytes(stock[0x8051ec4-0x8040000:0x8051ec8-0x8040000]),'the engine calls the loop instead of the stock transport step')
 # M7: stock transport, started at tick 0, 120 BPM; 32-frame blocks.
 T=0xc0100000;POS=0x24000100
