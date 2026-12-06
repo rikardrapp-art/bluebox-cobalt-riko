@@ -61,3 +61,33 @@ man väljer på mixern), markerat i tidslinjen (`TIMELINE.md`).
    visar PLAY FROM, IN, OUT.
 2. PUNCH: lyser, punch-inspelning fungerar som förut. LOOP som förut.
 3. IN/OUT-rattarna stegar en takt i taget från där punkten står.
+
+## Sida 2: EDIT (A växlar)
+
+Tryck **A** på EDIT för att byta mellan sida 1 och 2 (stock gör inget med A
+på EDIT, sida 29). Hittills finns det som fungerar:
+
+```
+ SNAP        ┃      IN            OUT
+ [ 1/16 ]    ┃  [ 17:1  ]     [ 25:1  ]
+             ┃   (COPY, CUT, PASTE, UNDO när de är byggda)
+ [  <   ]    [   MARK   ]     [   >   ]
+```
+
+- **SNAP**: Bar, 1/4, 1/8, 1/16, Off. Tryck på den eller vrid ratt 0/1.
+  Sparas i projektet (`transsnap`, id 0x180). Off = steg om 1/64 not, utan rutnät.
+- **IN/OUT-rattarna** stegar enligt SNAP på sida 2 (hela takter på sida 1).
+- **LOOP och PUNCH är alltid på hela takter**: slår du på någon av dem, eller
+  går tillbaka till sida 1 med någon av dem på, flyttas IN och OUT till
+  närmaste takt (OUT minst en takt efter IN).
+- Värdena visas som takt:slag som i stock; ett läge mellan slag syns inte i
+  texten (bara på tidslinjen).
+
+Teknik: PLAY FROM-värdet och dess Enable, PUNCH och LOOP kopplas ur vyn på
+sida 2, SNAP på sida 1 (samma sätt som stockens punch-Enable). Sidläget ligger
+efter knapparna i samma minnesblock. `pc_button_a` (pc_m4.c) anropar
+`edit_page_flip` via `LOOP_LINE->spare[0]` och visar sedan vyn igen
+(UI-händelse 0xce) så att den ritas om.
+
+Plats: edit4 använder nu 3916 av 4096 byte. Edit-funktionerna behöver ett
+eget område (tas från en Cobalt-funktion som kan tas bort).

@@ -728,8 +728,21 @@ static unsigned pc_duck_a(void *session) {
     pc_post_ui(0xabu,page<16u?PC_CELL_DUCK1:PC_CELL_DUCK2);
     return 1;
 }
+/* EDIT (page 29): A switches between its pages 1 and 2 (edit_page_m4.c
+ * leaves edit_page_flip in LOOP_LINE->spare[0] when it builds the view);
+ * showing the view again (UI event 0xce) draws it. Stock A does nothing
+ * on page 29. */
+#define PC_PAGE_EDIT 29u
+static unsigned pc_edit_a(void) {
+    uint32_t fn=LOOP_LINE->spare[0];
+    if(PC_PAGE!=PC_PAGE_EDIT || !(fn&1u) || fn-0x0809a800u>=0x1000u)return 0;
+    ((void (*)(void))fn)();
+    pc_post_ui(0xceu,0);
+    return 1;
+}
 void pc_button_a(void *session,unsigned arg) {
     ((void (*)(void *,unsigned))0x08123819u)(session,arg);
+    if(pc_edit_a())return;
     const uint8_t *st=(const uint8_t *)session+0x739au;
     if(st[0]!=18u && pc_duck_a(session))return;
     if(st[0]==18u && (unsigned)st[1]-14u<2u) {

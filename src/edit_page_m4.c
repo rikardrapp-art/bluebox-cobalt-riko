@@ -1,6 +1,8 @@
-/* EDIT page 1, TRANSPORT (EDIT_PAGE.md). Own M4 payload (src/edit4.ld,
- * 0x0809A800).
+/* EDIT pages 1 (TRANSPORT) and 2 (EDIT) (EDIT_PAGE.md). Own M4 payload
+ * (src/edit4.ld, 0x0809A800). A on EDIT switches between them (pc_m4.c
+ * calls edit_page_flip through LOOP_LINE->spare[0]).
  *
+ * Page 1:
  *   PLAY FROM  ┃      IN            OUT
  *   [ 9:1  ]   ┃  [ 17:1  ]     [ 25:1  ]
  *   [Enable]   ┃  [ PUNCH ]     [ LOOP  ]
@@ -27,7 +29,21 @@
  *
  * Transport block: 0x08122418(session, &t) reads cursor, play from, in, out
  * (int64 ticks) and the three enables; 0x08125440(session, &t) stores it,
- * sends it to the M7 and refreshes the page (stock: every column change). */
+ * sends it to the M7 and refreshes the page (stock: every column change).
+ *
+ * Page 2 (so far: the parts that work):
+ *
+ *   SNAP       ┃      IN            OUT
+ *   [ 1/16 ]   ┃  [ 17:1  ]     [ 25:1  ]
+ *              ┃   (COPY, CUT, PASTE, UNDO when they are built)
+ *   [  <   ]   [   MARK   ]     [   >   ]
+ *
+ * SNAP (Bar, 1/4, 1/8, 1/16, Off; project setting 0x180) is the step of the
+ * IN and OUT knobs here; tap it or turn knob 0/1. Off steps 1/64 note. LOOP
+ * and PUNCH stay on whole bars: turning one on, or going back to page 1 with
+ * one on, moves IN and OUT to the nearest bar. The PLAY FROM value and
+ * Enable, PUNCH and LOOP are unlinked while page 2 shows, SNAP while page 1
+ * shows. */
 #include <stdint.h>
 #include "loop_params.h"
 #include "markers_m4.h"
@@ -42,7 +58,9 @@
 #define V_BUSY 0x4537u
 #define EV_BUTTON 2u
 #define EV_KNOB 50u
-enum {B_LOOP,B_PUNCH,B_PREV,B_MARK,B_NEXT,B_COUNT};
+enum {B_LOOP,B_PUNCH,B_PREV,B_MARK,B_NEXT,B_SNAP,B_COUNT};
+/* after the buttons, in the same arena block */
+struct edit_state {uint32_t page;char play_title[32];};
 #define EV_FIRST 0x178u           /* the stock column buttons are 0x170..0x175 */
 #define STOCK_BUILD   ((void *(*)(uint8_t *))0x08130bbdu)
 #define STOCK_LAYOUT  ((void (*)(uint8_t *))0x08130e25u)
@@ -63,14 +81,39 @@ enum {B_LOOP,B_PUNCH,B_PREV,B_MARK,B_NEXT,B_COUNT};
 #define COL_IN   0x338cu
 #define COL_OUT  0x3590u
 struct transport {int64_t cursor,play_from,in,out;uint8_t play_on,in_on,out_on,pad[5];};
+void edit_page_layout(uint8_t *view);
 
 static uint8_t *button(unsigned i) {
     uint32_t base=LOOP_LINE->ui_button;
     return base ? (uint8_t *)base+i*BUTTON_BYTES : 0;
 }
+static struct edit_state *state(void) {
+    uint8_t *b=button(0);
+    return b ? (struct edit_state *)(b+B_COUNT*BUTTON_BYTES) : 0;
+}
 static void unlink(uint8_t *group,uint8_t *child) {
     for(uint8_t **p=(uint8_t **)(group+28);*p;p=(uint8_t **)(*p+36))
         if(*p==child){*p=*(uint8_t **)(child+36);*(uint8_t **)(child+36)=0;return;}
+}
+static void link(uint8_t *group,uint8_t *child) {
+    unlink(group,child);
+    *(uint8_t **)(child+36)=*(uint8_t **)(group+28);
+    *(uint8_t **)(group+28)=child;
+}
+static unsigned snap(void) {
+    void *set=loop_transport_set();
+    unsigned v=set ? (unsigned)MK_GET(set,SNAP_ID) : 0u;
+    return v<SNAP_COUNT ? v : 0u;
+}
+static int loop_is_on(void) {
+    void *set=loop_transport_set();
+    return set && MK_GET(set,LOOP_ID_ON)!=0;
+}
+/* IN and OUT on the nearest bars, OUT at least a bar after IN. */
+static void round_range(struct transport *t) {
+    t->in=markers_round_bar(t->in);
+    t->out=markers_round_bar(t->out);
+    if(t->out<=t->in)t->out=t->in+MK_BAR;
 }
 static void read_t(struct transport *t) {
     uint8_t *p=(uint8_t *)t;
@@ -80,19 +123,59 @@ static void read_t(struct transport *t) {
 
 static void edit_show(void) {
     if(!button(0))return;
+    static const char *const names[SNAP_COUNT]={"BAR","1/4","1/8","1/16","OFF"};
     tl_redraw(EDIT_VIEW+TL_OFFSET);
-    void *set=loop_transport_set();
-    if(set)BUTTON_STATE(button(B_LOOP),MK_GET(set,LOOP_ID_ON)!=0);
+    BUTTON_STATE(button(B_LOOP),loop_is_on());
     BUTTON_STATE(button(B_PUNCH),SESSION[0x7401] || SESSION[0x7402]);
+    BUTTON_TEXT(button(B_SNAP),names[snap()]);
+}
+
+/* Show page 1 or 2: link the page's controls, unlink the other's. */
+static void set_page(uint8_t *view,unsigned page) {
+    struct edit_state *s=state();
+    if(!s)return;
+    uint8_t *pv=view+COL_PLAY+G_VALUE,*pe=view+COL_PLAY+G_ENABLE;
+    if(page==2u) {
+        unlink(view+COL_PLAY,pv);unlink(view+COL_PLAY,pe);
+        unlink(view,button(B_PUNCH));unlink(view,button(B_LOOP));
+        link(view,button(B_SNAP));
+        LABEL_TEXT(view+COL_PLAY+G_TITLE,"SNAP");
+    } else {
+        link(view+COL_PLAY,pe);link(view+COL_PLAY,pv);
+        link(view,button(B_PUNCH));link(view,button(B_LOOP));
+        unlink(view,button(B_SNAP));
+        LABEL_TEXT(view+COL_PLAY+G_TITLE,s->play_title);
+        if(s->page==2u && (loop_is_on() || SESSION[0x7401] || SESSION[0x7402])) {
+            struct transport t;
+            read_t(&t);
+            int64_t in=t.in,out=t.out;
+            round_range(&t);
+            if(t.in!=in || t.out!=out)T_WRITE(SESSION,&t);
+        }
+    }
+    s->page=page;
+}
+
+/* A on EDIT (pc_m4.c, through LOOP_LINE->spare[0]): the other page. The
+ * caller shows the view again, which draws it. */
+void edit_page_flip(void) {
+    struct edit_state *s=state();
+    uint8_t *view=EDIT_VIEW;
+    if(!s || !view)return;
+    set_page(view,s->page==2u ? 1u : 2u);
+    edit_page_layout(view);
+    edit_show();
 }
 
 void *edit_page_build(uint8_t *view) {
-    static const char *const text[B_COUNT]={"LOOP","PUNCH","<","MARK",">"};
+    static const char *const text[B_COUNT]={"LOOP","PUNCH","<","MARK",">","BAR"};
     LOOP_LINE->ui_button=0;
+    LOOP_LINE->spare[0]=0;
     STOCK_BUILD(view);
-    uint8_t *b=ALLOC(B_COUNT*BUTTON_BYTES,1);
+    unsigned bytes=B_COUNT*BUTTON_BYTES+sizeof(struct edit_state);
+    uint8_t *b=ALLOC(bytes,1);
     if(!b)return view;
-    for(unsigned i=0;i<B_COUNT*BUTTON_BYTES;i++)b[i]=0;
+    for(unsigned i=0;i<bytes;i++)b[i]=0;
     for(unsigned i=0;i<B_COUNT;i++) {
         uint8_t *x=b+i*BUTTON_BYTES;
         BUTTON_CTOR(x);
@@ -104,8 +187,14 @@ void *edit_page_build(uint8_t *view) {
     unlink(view+COL_OUT,view+COL_OUT+G_ENABLE);
     LABEL_TEXT(view+COL_IN+G_TITLE,"IN");
     LABEL_TEXT(view+COL_OUT+G_TITLE,"OUT");
+    struct edit_state *s=(struct edit_state *)(b+B_COUNT*BUTTON_BYTES);
+    const char *pt=(const char *)(view+COL_PLAY+G_TITLE+0x31);
+    for(unsigned i=0;i<31u && pt[i];i++)s->play_title[i]=pt[i];
+    s->page=1;
+    unlink(view,b+B_SNAP*BUTTON_BYTES);
     LOOP_LINE->ui_button=(uint32_t)b;
     LOOP_LINE->spare[1]=(uint32_t)view;
+    LOOP_LINE->spare[0]=(uint32_t)edit_page_flip;
     return view;
 }
 
@@ -134,6 +223,7 @@ void edit_page_layout(uint8_t *view) {
     r[0]=xp;r[1]=y3;r[2]=wp;r[3]=h;BUTTON_RECT(button(B_PREV),r);
     r[0]=xi;r[1]=y3;r[2]=wi;r[3]=h;BUTTON_RECT(button(B_MARK),r);
     r[0]=xo;r[1]=y3;r[2]=wo;r[3]=h;BUTTON_RECT(button(B_NEXT),r);
+    r[0]=xp;r[1]=y1;r[2]=wp;r[3]=h1;BUTTON_RECT(button(B_SNAP),r);
 }
 
 /* Stopped: the cursor moves now. Playing: the M7 jumps when the play
@@ -175,7 +265,10 @@ int edit_page_event(uint8_t *view,const uint8_t *ev) {
     switch(id-EV_FIRST) {
     case B_LOOP: {
         void *set=loop_transport_set();
-        if(set){MK_PUT(set,LOOP_ID_ON,MK_GET(set,LOOP_ID_ON)?0:1);DIRTY=1;}
+        if(!set)break;
+        int on=!MK_GET(set,LOOP_ID_ON);
+        if(on){struct transport t;read_t(&t);round_range(&t);T_WRITE(SESSION,&t);}
+        MK_PUT(set,LOOP_ID_ON,on);DIRTY=1;
         break;
     }
     case B_PUNCH: {
@@ -183,7 +276,13 @@ int edit_page_event(uint8_t *view,const uint8_t *ev) {
         read_t(&t);
         uint8_t on=!(t.in_on || t.out_on);
         t.in_on=t.out_on=on;
+        if(on)round_range(&t);
         T_WRITE(SESSION,&t);
+        break;
+    }
+    case B_SNAP: {
+        void *set=loop_transport_set();
+        if(set){MK_PUT(set,SNAP_ID,(int)((snap()+1u)%SNAP_COUNT));DIRTY=1;}
         break;
     }
     case B_MARK: markers_toggle(markers_position());break;
@@ -194,19 +293,31 @@ int edit_page_event(uint8_t *view,const uint8_t *ev) {
     return 0;
 }
 
-/* IN / OUT knobs (2, 3): the stock model counts the turn; each step moves
- * one whole bar from where the point is (stock sets the knob's own count). */
+/* Knobs: the stock model counts the turn (0/1 share the PLAY FROM model).
+ * IN / OUT (2, 3): each step moves one whole bar from where the point is
+ * (stock sets the knob's own count); on page 2 one snap step. Knob 0/1 on
+ * page 2: SNAP. */
 static void knob(uint8_t *view,unsigned k,int delta) {
-    uint8_t *model=view+(k==2u ? 88u : 120u);
+    uint8_t *model=view+(k==2u ? 88u : k==3u ? 120u : 56u);
     KNOB_MODEL(model,delta);
     int32_t *value=(int32_t *)(model+12),*last=(int32_t *)(model+24);
     int d=*value-*last;
     if(!d)return;
     *last=*value;
+    int dir=d>0 ? 1 : -1;
+    unsigned page2=state()->page==2u,sn=snap();
+    if(k<2u) {
+        int v=(int)sn+d;
+        v=v<0 ? 0 : v>=(int)SNAP_COUNT ? (int)SNAP_COUNT-1 : v;
+        void *set=loop_transport_set();
+        if(set && v!=(int)sn){MK_PUT(set,SNAP_ID,v);DIRTY=1;}
+        edit_show();
+        return;
+    }
     struct transport t;
     read_t(&t);
     int64_t *p=k==2u ? &t.in : &t.out;
-    for(int dir=d>0 ? 1 : -1;d;d-=dir)*p=markers_step(*p,dir);
+    for(;d;d-=dir)*p=page2 ? markers_snap_step(*p,dir,sn) : markers_step(*p,dir);
     T_WRITE(SESSION,&t);
 }
 
@@ -215,7 +326,7 @@ int edit_page_notify(uint8_t *view,const uint8_t *ev) {
     unsigned type=*(const uint16_t *)ev;
     if(type==EV_KNOB && button(0) && !view[V_BUSY]) {
         unsigned k=*(const uint16_t *)(ev+12);
-        if(k==2u || k==3u){knob(view,k,*(const int16_t *)(ev+16));return 0;}
+        if(k==2u || k==3u || (k<2u && state()->page==2u)){knob(view,k,*(const int16_t *)(ev+16));return 0;}
     }
     int r=STOCK_NOTIFY(view,ev);
     if(type==107u || type==108u || type==212u)edit_show();

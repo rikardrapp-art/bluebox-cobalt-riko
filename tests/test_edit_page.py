@@ -3,7 +3,7 @@ markers. The stock EDIT view is built, laid out, refreshed and drawn by
 firmware code, and the stock transport writer 0x08125440 runs; substituted:
 arena allocation, clip-name lookup (no SD), the M7 mailbox, UI notifications,
 the hardware fill (DMA2D) and the transport set's type method. Writes
-tests/edit-page-preview.png.
+tests/edit-page-preview.png and tests/edit-page2-preview.png.
 """
 from firmware_harness import *
 import firmware_harness as H
@@ -138,6 +138,42 @@ check(struct.unpack('<H',u.mem_read(SEL,2))[0]==row and u.mem_read(TL+0x30d0,2)=
 touch(tr[0]+60,top);check(struct.unpack('<H',u.mem_read(SEL,2))[0]==row,'touch above the rows keeps the selection')
 u.mem_write(TL+0x30d0,b'\0\0');u.mem_write(EV,struct.pack('<H30x',0x63));call(u,L['edit_page_notify'],V,EV)
 check(u.mem_read(TL+0x30d0,2)==b'\1\1','a track selected elsewhere (notification 0x63) redraws the timeline')
+# page 2 (A on EDIT): SNAP, IN / OUT on the snap grid; LOOP / PUNCH stay on bars
+check(u32(u,LINE+24)==L['edit_page_flip']|1 and base+5*160 not in children(u,V),'A hook left for pc_m4 (LOOP_LINE spare[0]); SNAP hidden on page 1')
+SN=base+5*160;play_val=rect(u,V+COL[0]+0xc4)
+def page():return u32(u,base+6*160)
+call(u,L['edit_page_flip'])
+kp=children(u,V);kc=children(u,V+COL[0])
+check(page()==2 and SN in kp and B[0] not in kp and B[1] not in kp and V+COL[0]+0xc4 not in kc and V+COL[0]+0x164 not in kc and lab(u,COL[0])==b'SNAP' and rect(u,SN)==play_val and all(b in kp for b in B[2:]),'page 2: SNAP where PLAY FROM was; PLAY FROM, PUNCH and LOOP hidden; IN, OUT and < MARK > stay')
+names=[]
+for i in range(5):names.append(txt(u,SN+0x34));button(0x17d)
+check(names==['BAR','1/4','1/8','1/16','OFF'] and get(0x180)==0,'SNAP steps Bar, 1/4, 1/8, 1/16, Off (project setting 0x180): '+str(names))
+def turn(k,d):u.mem_write(EV,struct.pack('<H10xIh14x',50,k,d));call(u,L['edit_page_notify'],V,EV)
+call(u,0x8120264,SET,0x180,3);u.mem_write(IN,struct.pack('<q',3*BAR))
+for d in DELTAS[:6]:turn(2,d)
+v=struct.unpack('<q',u.mem_read(IN,8))[0]
+check(v!=3*BAR and (v-3*BAR)%240==0 and abs(v-3*BAR)<BAR,'page 2, SNAP 1/16: IN steps sixteenths (%d ticks moved)'%(v-3*BAR))
+call(u,0x8120264,SET,0x180,4);u.mem_write(IN,struct.pack('<q',3*BAR+7));turn(2,800)
+v=struct.unpack('<q',u.mem_read(IN,8))[0]
+check(v>3*BAR+7 and (v-3*BAR-7)%15==0,'SNAP Off: fine steps of 1/64 note, off the grid')
+call(u,0x8120264,SET,0x180,0);pf=struct.unpack('<q',u.mem_read(APP+0x73e8,8))[0]
+for d in DELTAS[:6]:turn(0,d)
+check(get(0x180)>0 and struct.unpack('<q',u.mem_read(APP+0x73e8,8))[0]==pf,'page 2: knob 0 chooses SNAP, PLAY FROM untouched (snap %d)'%get(0x180))
+call(u,0x8120264,SET,0x17d,1);u.mem_write(IN,struct.pack('<qq',3*BAR+BEAT,5*BAR+3*BEAT))
+ui=[];stub(u,0x8123818,lambda q:None);stub(u,0x813c384,lambda q:ui.append(struct.unpack('<H',q.mem_read(q.reg_read(UC_ARM_REG_R1),2))[0]))
+u.mem_write(APP+0x739a,bytes([8]));call(u,M['symbols']['pcm4']['pc_button_a'],APP,0)
+check(page()==2,'A on another page (MAIN) leaves EDIT alone')
+u.mem_write(APP+0x739a,bytes([29]));call(u,M['symbols']['pcm4']['pc_button_a'],APP,0)
+check(page()==1 and ui[-1]==0xce,'A on EDIT (page 29): pc_button_a flips the page and shows the view again (UI event 0xce)')
+kp=children(u,V)
+check(page()==1 and SN not in kp and B[0] in kp and B[1] in kp and V+COL[0]+0xc4 in children(u,V+COL[0]) and lab(u,COL[0])==lab(s,COL[0]),'A again: page 1 as before')
+check(struct.unpack('<qq',u.mem_read(IN,16))==(3*BAR,6*BAR),'back on page 1 with LOOP on: IN / OUT on the nearest bars')
+call(u,0x8120264,SET,0x17d,0);u.mem_write(IN,struct.pack('<qq',3*BAR+BEAT,3*BAR+2*BEAT));u.mem_write(APP+0x7401,b'\0\0')
+button(0x179)
+check(struct.unpack('<qq',u.mem_read(IN,16))==(3*BAR,4*BAR),'PUNCH on: IN / OUT rounded to bars, OUT a bar after IN at least')
+button(0x179);u.mem_write(IN,struct.pack('<qq',3*BAR+BEAT,5*BAR));button(0x178)
+check(get(0x17d)==1 and struct.unpack('<qq',u.mem_read(IN,16))==(3*BAR,5*BAR),'LOOP on: IN rounded to the bar')
+button(0x178)
 # draw
 call(u,0x8120264,SET,MARK_IDS[0],(8+1)|((20+1)<<15));u.mem_write(IN,struct.pack('<qq',4*BAR,6*BAR));call(u,0x8120264,SET,0x17d,1)
 u.mem_write(TL+0x30c0,struct.pack('<qq',0,16*BAR));u.mem_write(TL+0x30d0,b'\1\1')
@@ -153,4 +189,7 @@ stub(u,0x8101408,fill)
 u.mem_write(CTX,b'\1\1\0\0'+struct.pack('<I',SURF));u.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,1,1,4))
 u.mem_write(FB,bytes(320*240*4));call(u,0x813a1f8,V,CTX)
 Image.frombytes('RGBA',(320,240),bytes(u.mem_read(FB,320*240*4)),'raw','BGRA').convert('RGB').resize((960,720),Image.Resampling.NEAREST).save(ROOT/'tests/edit-page-preview.png')
+call(u,0x8120264,SET,0x180,3);call(u,L['edit_page_flip']);u.mem_write(TL+0x30d0,b'\1\1')
+u.mem_write(FB,bytes(320*240*4));call(u,0x813a1f8,V,CTX)
+Image.frombytes('RGBA',(320,240),bytes(u.mem_read(FB,320*240*4)),'raw','BGRA').convert('RGB').resize((960,720),Image.Resampling.NEAREST).save(ROOT/'tests/edit-page2-preview.png')
 print(H.checks,'EDIT page checks passed; the 6 px titles are not drawn by this harness; hardware look and feel untested.')

@@ -551,6 +551,11 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   goes to the start). Stopped, the cursor moves at once. Playing, the jump
   happens at the next bar line and keeps the place in the bar, so the beat
   runs on; < goes to the marker before the bar you are in.
+- **A** on EDIT switches to page 2 and back. Page 2 has **SNAP** (Bar, 1/4,
+  1/8, 1/16, Off; tap it or turn knob 0) where PLAY FROM was, and the IN/OUT
+  knobs step by the snap there. LOOP and PUNCH always use whole bars: turning
+  one on, or going back to page 1 with one on, moves IN and OUT to the
+  nearest bar.
 - The timeline shows the markers (small numbered yellow flags along the
   top, 1–8 from left to right), the IN–OUT range (cyan with
   LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;

@@ -84,4 +84,24 @@ static int64_t markers_step(int64_t from,int dir) {
     int32_t f=from<0 ? 0 : from>0x3fffffff ? 0x3fffffff : (int32_t)from;
     return dir>0 ? (int64_t)(f/MK_BAR+1)*MK_BAR : (f>0 ? (int64_t)((f-1)/MK_BAR)*MK_BAR : 0);
 }
+
+/* Snap grid in ticks for SNAP's value (Bar, 1/4, 1/8, 1/16); 0 = Off. */
+static int32_t markers_grid(unsigned snap) {
+    static const int32_t grid[SNAP_COUNT]={MK_BAR,MARKERS_BEAT,MARKERS_BEAT/2,MARKERS_BEAT/4,0};
+    return snap<SNAP_COUNT ? grid[snap] : MK_BAR;
+}
+/* Off moves 1/64 note (15 ticks) per knob step, without a grid. */
+#define MK_FINE 15
+/* One knob step on page 2: the next grid line (or a fine step with Off). */
+static int64_t markers_snap_step(int64_t from,int dir,unsigned snap) {
+    int32_t f=from<0 ? 0 : from>0x3fffffff ? 0x3fffffff : (int32_t)from;
+    int32_t g=markers_grid(snap);
+    if(!g)return dir>0 ? (int64_t)f+MK_FINE : (f>MK_FINE ? (int64_t)f-MK_FINE : 0);
+    return dir>0 ? (int64_t)(f/g+1)*g : (f>0 ? (int64_t)((f-1)/g)*g : 0);
+}
+/* The nearest whole bar (LOOP / PUNCH stay on bars for gear on MIDI clock). */
+static int64_t markers_round_bar(int64_t at) {
+    int32_t a=at<0 ? 0 : at>0x3fffffff ? 0x3fffffff : (int32_t)at;
+    return (int64_t)((a+MK_BAR/2)/MK_BAR)*MK_BAR;
+}
 #endif
