@@ -193,6 +193,13 @@ cuecode=(ROOT/'build'/'cue7.bin').read_bytes()
 if len(cuecode)>0x8000:raise ValueError('cue code cave too large')
 cues={f[2]:int(f[0],16) for line in (ROOT/'build'/'cue7.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M7 phones auto cue code',0x08098000,bytes(len(cuecode)),cuecode)
+# Transport loop (LOOP.md): M7 payload, the per-block transport step goes
+# through it; the M4 part (definitions, set defaults, sync) is in the PC map.
+loopcode=(ROOT/'build'/'loop7.bin').read_bytes()
+if len(loopcode)>0x2000:raise ValueError('loop code cave too large')
+lps={f[2]:int(f[0],16) for line in (ROOT/'build'/'loop7.symbols').read_text().splitlines() if len(f:=line.split())==3}
+add('M7 transport loop code',0x0809a000,bytes(len(loopcode)),loopcode)
+add('transport step goes through the loop',0x08051ec4,branch(0x08051ec4,0x08058230),branch(0x08051ec4,lps['loop_step']))
 add('output node phones auto process pointer',0x0806aa00,struct.pack('<I',0x0804e21d),struct.pack('<I',cues['cue_out_process']|1))
 add('mixer node process pointer records the mixer',0x0806af38,struct.pack('<I',0x0804fbad),struct.pack('<I',cues['cue_mixer_process']|1))
 add('Phones Src three choices',0x081358dc,bytes.fromhex('0223'),bytes.fromhex('0323'))
@@ -268,6 +275,7 @@ for at in (0x08122e4e,0x08122f3e,0x0812305a,0x08125b96):
  add('PC map load request '+hex(at),at,branch(at,0x0811e86c),branch(at,PC['pc_load_request']))
 add('PC map load done result',0x08126710,branch(0x08126710,0x0811e910),branch(0x08126710,PC['pc_load_result']))
 add('PC map settings defaults',0x08120aae,branch(0x08120aae,0x0812028e),branch(0x08120aae,PC['pc_settings_defaults']))
+add('transport set loop defaults',0x081209ce,branch(0x081209ce,0x0812028e),branch(0x081209ce,PC['loop_set_defaults']))
 # Parameter sets (tracks, Main, buses, FX) hold 68 entries; tracks were at
 # 87/88 with the synth. Spectral, as combo: 112 at all 13 sites, so new
 # per-track settings have room.
@@ -495,6 +503,7 @@ manifest['symbols']['gate7']=ngs
 manifest['symbols']['synth7']=ss
 manifest['synth_experiment']=dict(tools='Cblt 1.3',engines=['Plaits Virtual Analog','Cobalt Cluster'],parameter_ids=list(range(0x1bf,0x1d5))+list(range(0x1d7,0x1de)),source_allocation=0xa20,hardware_tested=False)
 manifest['symbols']['cue7']=cues
+manifest['symbols']['loop7']=lps
 manifest['symbols']['cue4']=cue4
 manifest['symbols']['dj7']=djs
 manifest['symbols']['dj4']=dj4

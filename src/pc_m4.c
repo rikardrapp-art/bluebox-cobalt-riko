@@ -11,6 +11,7 @@
  * Built as its own payload, so Cobalt's M4 code layout is unchanged. */
 #include "shared.h"
 #include "duck_params.h"
+#include "loop_m4.h"   /* transport loop (LOOP.md) */
 typedef int (*get_fn)(void *,unsigned);
 #define fw_get ((get_fn)0x08120235u)
 typedef void (*def_fn)(void *,unsigned,unsigned,const char *,int,int,const char *);
@@ -212,6 +213,7 @@ void pc_defs_hook(void *table,unsigned id,unsigned type,const char *label,int mi
         STOCK_DEF(table,DUCK_ID(fx,4),1,"Hold ms:",DUCK_HOLD_MIN,DUCK_HOLD_MAX,duck_keys[fx][4]);
         STOCK_DEF(table,DUCK_ID(fx,5),1,"Release ms:",DUCK_RELEASE_MIN,DUCK_RELEASE_MAX,duck_keys[fx][5]);
     }
+    loop_defs(table);
     sc_boot(); /* runs once per boot, before the main loop */
 }
 /* settings.tml defaults: the reader only fills tags present here. */
@@ -420,6 +422,7 @@ static uint32_t pc_bank_target(unsigned value) {
  * - Keeps the message band on screen (pc_band_refresh). */
 void pc_main(void *inputs) {
     ((void (*)(void *))0x08100731u)(inputs);
+    loop_sync();
     volatile struct pc_state *s=pc_state();
     volatile struct pc_transport *t=PC_TRANSPORT;
     uint32_t primask;
