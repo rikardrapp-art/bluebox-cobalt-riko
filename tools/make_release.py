@@ -88,6 +88,11 @@ dcode=(ROOT/'build'/'delay7.bin').read_bytes()
 if len(dcode)>0x8000:raise ValueError('delay code cave too large')
 ds={f[2]:int(f[0],16) for line in (ROOT/'build'/'delay7.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M7 granular and extended delay code',0x080a8000,bytes(len(dcode)),dcode)
+# FX return ducking engine (M7), called by the delay code (DUCK.md).
+duckcode=(ROOT/'build'/'duck7.bin').read_bytes()
+if len(duckcode)>0x1f00:raise ValueError('FX duck code cave too large')
+dks={f[2]:int(f[0],16) for line in (ROOT/'build'/'duck7.symbols').read_text().splitlines() if len(f:=line.split())==3}
+add('M7 FX duck engine',0x0808a100,bytes(len(duckcode)),duckcode)
 # DJ EQ (M7): its SDRAM block is taken right after Cobalt's delay construction.
 djcode=(ROOT/'build'/'dj7.bin').read_bytes()
 if len(djcode)>0x4000:raise ValueError('DJ EQ code cave too large')
@@ -485,6 +490,7 @@ manifest['theme']['legacy_keys']=LEGACY_KEYS
 manifest['accent']=dict(default='#9455fa',offsets=fields[0]['offsets'])
 manifest['symbols']['gr7']=gr_symbols
 manifest['symbols']['delay7']=ds
+manifest['symbols']['duck7']=dks
 manifest['symbols']['gate7']=ngs
 manifest['symbols']['synth7']=ss
 manifest['synth_experiment']=dict(tools='Cblt 1.3',engines=['Plaits Virtual Analog','Cobalt Cluster'],parameter_ids=list(range(0x1bf,0x1d5))+list(range(0x1d7,0x1de)),source_allocation=0xa20,hardware_tested=False)

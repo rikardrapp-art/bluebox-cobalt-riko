@@ -1,19 +1,24 @@
-/* FX return ducking, the audio-core part (duck_m7.h). Built into the cm7
- * payload, after the CPU meter (its cave at 0x080B0000 has room; cm7 is
- * built first), and called from the delay payload, linked with --defsym as
- * the DJ EQ links to the gate and the delay (build.sh). */
+/* FX return ducking, the audio-core part (duck_m7.h). Its own M7 payload
+ * (src/duck7.ld, 0x0808A100), built before the delay, which calls it
+ * (build.sh: --defsym, as the DJ EQ links to the gate and the delay). */
 #include "duck_m7.h"
 static inline void duck_keys(struct duck_bank *b) {
     uint32_t m=0;
     for(unsigned f=0;f<2;f++)if(duck_on(&b->fx[f]) && DUCK_SRC_IS_TRACK(b->fx[f].d_src))m|=1u<<(b->fx[f].d_src-DUCK_SRC_TRACK0);
     b->key_mask=m;
 }
-void duck_param(struct duck_bank *b,unsigned fx,unsigned which,int32_t value) {
+static struct duck_bank *duck_bank_checked(void);
+static void duck_param(struct duck_bank *b,unsigned fx,unsigned which,int32_t value) {
     struct duck_fx *d=&b->fx[fx];
     duck_set(d,which,value);
     if(which==0 && DUCK_SRC_IS_MIDI(d->d_src))d->midi_seen=b->midi_count[d->d_src-DUCK_SRC_MIDI0];
     if(which<DUCK_IDS)DUCK_LINK->keep[fx][which]=duck_keep_value(which,d->p[which]);
     duck_keys(b);
+}
+/* An FX1 duck setting from the delay's queue. */
+void duck_event1(unsigned id,int32_t value) {
+    struct duck_bank *b=duck_bank_checked();
+    if(b && DUCK_IS1(id))duck_param(b,0,id-DUCK1_SRC,value);
 }
 /* The block from the allocator, once per boot (delay constructor). Never
  * asks past the arena's limit: the stock allocator asserts there. Settings
@@ -47,7 +52,7 @@ void duck_allocate(void) {
 }
 /* A block found cleared after boot (the Freeze state's G8 case): set it up
  * again from the kept settings. Cheap check, once per delay block. */
-struct duck_bank *duck_bank_checked(void) {
+static struct duck_bank *duck_bank_checked(void) {
     volatile struct duck_link *k=DUCK_LINK;
     if(k->magic!=DUCK_LINK_MAGIC)return 0;
     struct duck_bank *b=k->bank;

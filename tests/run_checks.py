@@ -25,7 +25,7 @@ with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
 for source,logname in [('granular_host.c','granular-host.log'),('delay_types_host.c','delay-types-host.log'),('gate_host.c','gate-host.log'),('shoegaze_host.c','shoegaze-host.log'),('tape_host.c','tape-host.log'),('insert_host.c','insert-host.log'),('dj_eq_host.c','dj-eq-host.log'),('duck_host.c','duck-host.log')]:
  with tempfile.TemporaryDirectory(prefix='bluebox-host-check-') as td:
   binary=str(pathlib.Path(td)/'host-check')
-  subprocess.run(['cc','-std=c11','-O1','-g','-fno-omit-frame-pointer','-fsanitize=address,undefined',str(root/'tests'/source),'-lm','-o',binary],check=True)
+  subprocess.run(['cc','-std=c11','-D_DEFAULT_SOURCE','-O1','-g','-fno-omit-frame-pointer','-fsanitize=address,undefined',str(root/'tests'/source),'-lm','-o',binary],check=True)
   hostenv=env|{'ASAN_OPTIONS':'detect_leaks=0'}
   p=subprocess.run([binary],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,env=hostenv)
   (root/'tests'/logname).write_bytes(p.stdout)

@@ -2,8 +2,8 @@
 #define BLUEBOX_DUCK_M7_H
 /* FX return ducking on the M7: where the DSP in duck.h meets the audio graph.
  * Shared by three payloads, all M7 code:
- * - delay7 (delay_m7.c): calls the engine (duck_engine_m7.c, in the cm7
- *   payload), which owns the state, takes the FX1 / FX2 settings from their
+ * - delay7 (delay_m7.c): calls the engine (duck_engine_m7.c, its own
+ *   payload at 0x0808A100), which owns the state, takes the FX1 / FX2 settings from their
  *   queues and ducks both returns. FX1 at the end of the delay node,
  *   before it calls the next node; FX2 through a proxy node that the reverb
  *   tail-calls instead of its real next node (as the DJ EQ does on tracks),
@@ -61,11 +61,10 @@ static inline void duck_midi(const uint8_t *m) {
     struct duck_bank *b=duck_bank();
     if(b)b->midi_count[m[0]&15u]++;
 }
-/* The rest lives in the cm7 payload (duck_engine_m7.c), which has room; the
+/* The rest lives in its own payload (duck_engine_m7.c, src/duck7.ld); the
  * delay payload links to it (build.sh: --defsym). */
 typedef unsigned (*duck_node_fn)(uint8_t *,void *);
-void duck_param(struct duck_bank *b,unsigned fx,unsigned which,int32_t value);
-struct duck_bank *duck_bank_checked(void);
+void duck_event1(unsigned id,int32_t value);
 void duck_allocate(void);
 void duck_fx1(uint8_t *obj,void *ctx);
 unsigned duck_reverb(uint8_t *obj,void *ctx,duck_node_fn inner);

@@ -434,7 +434,7 @@ unsigned dly_process(uint8_t *obj, void *ctx)
         else if (ev.id == D_SEND) d->send = ev.value;
         else if (ev.id == D_PITCH) d->pitch = ev.value;
         else if (ev.id == D_PITCHON) d->pitch_on = ev.value;
-        else if (DUCK_IS1(ev.id)) {struct duck_bank *db=duck_bank_checked();if(db)duck_param(db,0,ev.id-DUCK1_SRC,ev.value);}
+        else if (DUCK_IS1(ev.id)) duck_event1(ev.id,ev.value);
     }
     /* Leaving Freeze mode stops it; pad[0] marks a Freeze that ran, so other
      * modes pay one flag read per block. */

@@ -9,7 +9,8 @@ Branch `duck`. Self-contained so it can be reverted as one commit.
 | `src/duck_params.h` | Parameter ids 0x1fd..0x208, source list, ranges, defaults |
 | `src/duck.h` | DSP: envelope (linear attack, hold, exponential release), gain ramp per block. No hardware access |
 | `src/duck_m7.h` | M7 glue shared by the payloads: state layout, backup-SRAM link, key / MIDI helpers |
-| `src/duck_engine_m7.c` | Engine called by the delay payload: settings, allocation, FX1 duck, FX2 proxy node. Built into the cm7 payload |
+| `src/duck_engine_m7.c` | Engine called by the delay payload: settings, allocation, FX1 duck, FX2 proxy node. Own M7 payload (`src/duck7.ld`, 0x0808A100) |
+| `tools/duck_free_ids.py` | Lists parameter ids free in stock and Cobalt |
 | `tests/duck_host.c` | Host test of the DSP (run by `tests/run_checks.py`) |
 
 ## Hooks (no new patch points)
@@ -29,7 +30,7 @@ M4: `pc_m4.c` (definitions, Duck pages as edit-page cells 0x1d / 0x1e, A on FX p
 
 - Backup SRAM line 0xe60..0xe7f (M7 only): link + a copy of the twelve settings, so a cleared SDRAM block is set up again.
 - SDRAM: `struct duck_bank`, about 250 bytes.
-- Flash: engine in the cm7 cave (0x080B0000, about 3 KB added); delay7 and gate7 grow by about 50 and 330 bytes (clang estimate).
+- Flash: engine in its own cave 0x0808A100..0x0808C000 (zero in stock), about 3 KB; delay7 and gate7 grow by about 30 and 330 bytes (clang estimate). The cm7 payload is untouched (tests pin it).
 
 ## To check on the official image / hardware
 
