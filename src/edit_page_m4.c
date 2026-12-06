@@ -21,8 +21,9 @@
  * rows, sets IN and OUT to the edges of the take heard under the play
  * position on the selected track. Knobs: 0 zooms the timeline (the whole
  * song, 64, 32, 16, 8, 4 bars; the view follows the play position), 1 moves
- * the cursor, 2 / 3 move IN / OUT, by SNAP steps; turning fast takes bigger
- * steps. Nothing is forced onto bars.
+ * the cursor by SNAP steps, 2 selects the track (the stock selection, as on
+ * the mixer), 3 slides the whole IN-OUT range by SNAP steps, keeping its
+ * length; turning fast takes bigger steps. Nothing is forced onto bars.
  *
  * Stock EDIT view (built by 0x08130bbc into the UI root at +0x126000, 0x4538
  * bytes, no room left): three column groups at +0x3188/+0x338c/+0x3590
@@ -397,9 +398,9 @@ static int accel(struct edit_state *s,int raw) {
     s->turn_last=now;s->turn_dir=dir;s->turn_rate=rate;
     return rate<2.f ? 1 : rate<4.f ? 2 : rate<8.f ? 4 : rate<16.f ? 8 : 16;
 }
-/* Knobs (both pages): 0 zoom, 1 cursor, 2 IN, 3 OUT. The stock model counts
- * the turn (0 and 1 share the PLAY FROM model); steps are SNAP steps from
- * where the point is. */
+/* Knobs (both pages): 0 zoom, 1 cursor, 2 track, 3 the IN-OUT range. The
+ * stock model counts the turn (0 and 1 share the PLAY FROM model); steps are
+ * SNAP steps from where the point is. */
 static void knob(uint8_t *view,unsigned k,int delta) {
     uint8_t *model=view+(k==2u ? 88u : k==3u ? 120u : 56u);
     KNOB_MODEL(model,delta);
@@ -416,13 +417,25 @@ static void knob(uint8_t *view,unsigned k,int delta) {
         EDIT_REFRESH(view);
         return;
     }
+    if(k==2u) {                     /* track, one per step, no acceleration */
+        int tr=(int)TL_SELECTED+d;
+        tr=tr<0 ? 0 : tr>=(int)CLIP_TRACKS ? (int)CLIP_TRACKS-1 : tr;
+        uint16_t ch=(uint16_t)tr;
+        if(ch!=TL_SELECTED){TL_SELECT(SESSION,&ch);tl_redraw(view+TL_OFFSET);}
+        return;
+    }
     unsigned sn=snap();
     d*=accel(s,delta);
     struct transport t;
     read_t(&t);
-    if(k==1u && SESSION[0x7408])t.cursor=markers_position();   /* playing: from where it plays */
-    int64_t *p=k==1u ? &t.cursor : k==2u ? &t.in : &t.out;
-    for(;d;d-=dir)*p=markers_snap_step(*p,dir,sn);
+    if(k==1u) {
+        if(SESSION[0x7408])t.cursor=markers_position();   /* playing: from where it plays */
+        for(;d;d-=dir)t.cursor=markers_snap_step(t.cursor,dir,sn);
+    } else {                        /* the range: IN on the grid, OUT keeps the length */
+        int64_t len=t.out-t.in;
+        for(;d;d-=dir)t.in=markers_snap_step(t.in,dir,sn);
+        t.out=t.in+len;
+    }
     T_WRITE(SESSION,&t);
 }
 

@@ -6,6 +6,7 @@ Ritas ovanpå stockens tidslinje (`src/timeline_m4.h`, del av edit4-koden):
   OUT. Cyan när LOOP är på, rött när PUNCH är på, grått annars.
 - **Markers**: en liten gul flagga (5×7 px) i överkant med markerns nummer,
   1–8 från vänster till höger. Ingen linje, så de tar lite uppmärksamhet.
+- **SNAP** visas nere till höger (vit 3×5-text på svart).
 - **Valt spår**: vit linje över och under spårets rad.
 
 ## Valt spår

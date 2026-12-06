@@ -546,10 +546,12 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   hear at the play position on the selected track.
 - **Knobs**, both pages: **0** zooms the timeline (the whole song, then 64,
   32, 16, 8, 4 bars, following the play position), **1** moves the cursor,
-  **2** / **3** move IN / OUT. Each step is one SNAP step from where the
-  point is; turn fast for bigger steps.
+  **2** selects the track (as on the mixer), **3** slides the whole IN–OUT
+  range, keeping its length (handy for moving a loop along the song). The
+  cursor and the range move one SNAP step per click; turn fast for bigger
+  steps.
 - **SNAP** (page 2: Bar, 1/4, 1/8, 1/16, Off; tap to step) is the grid for
-  both pages. Off is exact (knobs step 1/64 note). Nothing is forced onto
+  both pages, shown in the bottom right corner of the timeline. Off is exact (knobs step 1/64 note). Nothing is forced onto
   bars: a loop that is not whole bars drifts against gear on MIDI clock.
 - **PUNCH** turns punch recording on or off (both stock punch enables).
 - **LOOP** loops between IN and OUT, with or without PUNCH. With both, a

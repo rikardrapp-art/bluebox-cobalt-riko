@@ -113,18 +113,20 @@ def steps_of(k,deltas,ms=300):
   m=model(k);knob(k,d,ms);out.append(model(k)-m)
  return out
 DELTAS=(400,400,400,400,100,100,-400,-400,-400)
-u.mem_write(IN,struct.pack('<q',4*BAR+BEAT));moves=[]
+# knob 3: the IN-OUT range slides by SNAP steps, keeping its length
+u.mem_write(IN,struct.pack('<qq',4*BAR+BEAT,6*BAR));moves=[]
 for d in DELTAS:
- a=pin();m=model(2);knob(2,d);moves.append((model(2)-m,pin()-a))
-check(moves[1]==(2,2*BAR-BEAT) and all(mv==n*BAR for n,mv in moves[2:]) and pin()%BAR==0,'IN knob, slow turn, SNAP Bar: one bar per step from where IN is (17:2 -> next bar line): '+str(moves))
-u.mem_write(OUT,struct.pack('<q',8*BAR));o=[]
-for d in (400,400,-400):a=pout();m=model(3);knob(3,d);o.append((model(3)-m,pout()-a))
-check(all(n*BAR==mv for n,mv in o),'OUT knob the same: '+str(o))
-u.mem_write(IN,struct.pack('<q',4*BAR));fast=[]
-for d in (400,)*6:a=pin();m=model(2);knob(2,d,ms=1);fast.append((model(2)-m,(pin()-a)//BAR))
-check(fast[0][1]==fast[0][0] and any(n and mv>=2*n for n,mv in fast),'turned fast (1 ms apart): bigger steps (model steps, bars moved): '+str(fast))
-knob(2,400,ms=1000);a=pin();m=model(2);knob(2,400,ms=1000)
-check(pin()-a==(model(2)-m)*BAR,'after a pause, one bar per step again')
+ a=pin();m=model(3);knob(3,d);moves.append((model(3)-m,pin()-a,pout()-pin()))
+check(moves[1][:2]==(2,2*BAR-BEAT) and all(mv==n*BAR for n,mv,_ in moves[2:]) and all(l==2*BAR-BEAT for _,_,l in moves) and pin()%BAR==0,'knob 3, slow turn, SNAP Bar: IN-OUT slides, IN to the bar line then a bar per step, the length kept: '+str(moves))
+u.mem_write(IN,struct.pack('<qq',4*BAR,8*BAR));fast=[]
+for d in (400,)*6:a=pin();m=model(3);knob(3,d,ms=1);fast.append((model(3)-m,(pin()-a)//BAR))
+check(fast[0][1]==fast[0][0] and any(n and mv>=2*n for n,mv in fast) and pout()-pin()==4*BAR,'turned fast (1 ms apart): bigger steps (model steps, bars moved): '+str(fast))
+knob(3,400,ms=1000);a=pin();m=model(3);knob(3,400,ms=1000)
+check(pin()-a==(model(3)-m)*BAR,'after a pause, one bar per step again')
+# knob 2: the track (stock selection), one per step
+TSEL=APP+0x7398;u.mem_write(TSEL,struct.pack('<H',0));tr=[]
+for d in (400,400,400,-400)+(-400,)*6:m=model(2);knob(2,d);tr.append((model(2)-m,struct.unpack('<H',u.mem_read(TSEL,2))[0]))
+check(any(n for n,_ in tr) and all(0<=t<12 for _,t in tr) and tr[-1][1]==0 and max(t for _,t in tr)==sum(n for n,_ in tr[:3]),'knob 2 selects the track, one per step, 1..12: '+str(tr))
 at(5*BAR);u.mem_write(APP+0x73e8,struct.pack('<q',9*BAR));m=model(1);knob(1,400)
 check(M_()==5*BAR+(model(1)-m)*BAR and struct.unpack('<q',u.mem_read(APP+0x73e8,8))[0]==9*BAR,'knob 1 moves the cursor by SNAP steps, PLAY FROM untouched')
 refresh=[];stub(u,0x81305cc,lambda q:refresh.append(1))
@@ -171,10 +173,10 @@ for i in range(5):names.append(txt(u,SN+0x34));button(0x17e)
 check(names==['BAR','1/4','1/8','1/16','OFF'] and get(0x180)==0,'SNAP steps Bar, 1/4, 1/8, 1/16, Off (project setting 0x180): '+str(names))
 def turn(k,d):knob(k,d)
 call(u,0x8120264,SET,0x180,3);u.mem_write(IN,struct.pack('<q',3*BAR))
-for d in DELTAS[:6]:turn(2,d)
+for d in DELTAS[:6]:turn(3,d)
 v=struct.unpack('<q',u.mem_read(IN,8))[0]
-check(v!=3*BAR and (v-3*BAR)%240==0 and abs(v-3*BAR)<BAR,'page 2, SNAP 1/16: IN steps sixteenths (%d ticks moved)'%(v-3*BAR))
-call(u,0x8120264,SET,0x180,4);u.mem_write(IN,struct.pack('<q',3*BAR+7));turn(2,800)
+check(v!=3*BAR and (v-3*BAR)%240==0 and abs(v-3*BAR)<BAR,'SNAP 1/16: the range steps sixteenths (%d ticks moved)'%(v-3*BAR))
+call(u,0x8120264,SET,0x180,4);u.mem_write(IN,struct.pack('<q',3*BAR+7));turn(3,800)
 v=struct.unpack('<q',u.mem_read(IN,8))[0]
 check(v>3*BAR+7 and (v-3*BAR-7)%15==0,'SNAP Off: fine steps of 1/64 note, off the grid')
 call(u,0x8120264,SET,0x180,2)

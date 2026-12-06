@@ -13,7 +13,9 @@
  *   cyan while LOOP is on, red while PUNCH is on, grey otherwise;
  * - markers: a small yellow flag at the top with the marker's number (1..8
  *   from left to right) in a 3x5 pixel font, no line, so they stay quiet;
- * - the selected track: a white line above and below its row.
+ * - the selected track: a white line above and below its row;
+ * - SNAP (the grid of the cursor knob, taps and MARK) in the bottom right
+ *   corner, in the same 3x5 pixel font, so page 1 shows it too.
  * The selected track is the stock one (session+0x7398, set by 0x08121c90,
  * which tells every page with notification 0x63): the track chosen on the
  * mixer. Rows are only 4 px (+2 between), too thin to aim at reliably, so a
@@ -43,6 +45,16 @@
 static const uint8_t tl_digits[8][5]={
     {2,6,2,2,7},{6,1,2,4,7},{6,1,2,1,6},{5,5,7,1,1},
     {7,4,6,1,6},{3,4,6,5,2},{7,1,2,2,2},{2,5,2,5,2}};
+/* the letters of the SNAP names (BAR 1/4 1/8 1/16 OFF), same rows */
+static const char tl_letters[]="BAR/OF";
+static const uint8_t tl_letter_rows[6][5]={
+    {6,5,6,5,6},{2,5,7,5,5},{6,5,6,5,5},{1,1,2,4,4},{2,5,5,5,2},{7,4,6,4,4}};
+static const char *const tl_snap_names[SNAP_COUNT]={"BAR","1/4","1/8","1/16","OFF"};
+static const uint8_t *tl_glyph(char c) {
+    if(c>='1' && c<='8')return tl_digits[c-'1'];
+    for(unsigned i=0;tl_letters[i];i++)if(tl_letters[i]==c)return tl_letter_rows[i];
+    return 0;
+}
 #define TL_SELECTED (*(volatile uint16_t *)(MK_SESSION+0x7398u))
 #define TL_SELECT   ((void (*)(uint8_t *,const uint16_t *))0x08121c91u)
 
@@ -102,6 +114,22 @@ void edit_timeline_draw(uint8_t *tl,uint8_t *ctx) {
         for(int row=0;row<5;row++)
             for(int col=0;col<3;col++)
                 if(tl_digits[n][row]&(4>>col))tl_rect(surface,x+1+col,g.top-1-row,1,1,C_BLACK);
+    }
+    /* SNAP, bottom right: white 3x5 letters on black */
+    {
+        void *set=loop_transport_set();
+        unsigned sn=set ? (unsigned)MK_GET(set,SNAP_ID) : 0u;
+        const char *t=tl_snap_names[sn<SNAP_COUNT ? sn : 0u];
+        unsigned n=0;
+        while(t[n])n++;
+        int w=(int)n*4+1,x=g.x0+g.width+4-w,y=g.bottom+1;
+        tl_rect(surface,x,y,w,7,C_BLACK);
+        for(unsigned i=0;i<n;i++) {
+            const uint8_t *gl=tl_glyph(t[i]);
+            for(int row=0;gl && row<5;row++)
+                for(int col=0;col<3;col++)
+                    if(gl[row]&(4>>col))tl_rect(surface,x+1+(int)i*4+col,y+5-row,1,1,C_WHITE);
+        }
     }
     /* selected track */
     int sel=TL_SELECTED;
