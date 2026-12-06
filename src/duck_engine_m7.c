@@ -7,13 +7,28 @@ static inline void duck_keys(struct duck_bank *b) {
     for(unsigned f=0;f<2;f++)if(duck_on(&b->fx[f]) && DUCK_SRC_IS_TRACK(b->fx[f].d_src))m|=1u<<(b->fx[f].d_src-DUCK_SRC_TRACK0);
     b->key_mask=m;
 }
+/* The link's flags: key tracks, and which FX need their block. */
+static void duck_publish(struct duck_bank *b) {
+    uint32_t f=b->key_mask&0xfffu;
+    for(unsigned x=0;x<2u;x++)if(duck_on(&b->fx[x]) || b->fx[x].gain!=1.f)f|=DUCK_FLAG_FX(x);
+    DUCK_LINK->flags=(uint16_t)f;
+}
+static inline void duck_keep(unsigned fx,unsigned which,int32_t v) {
+    if(!which)DUCK_LINK->src[fx]=(int8_t)v;
+    else if(which<DUCK_IDS)DUCK_LINK->keep[fx][which-1u]=duck_keep_value(which,v);
+}
+static inline int32_t duck_kept(unsigned fx,unsigned which) {
+    volatile struct duck_link *k=DUCK_LINK;
+    return which?duck_kept_value(which,k->keep[fx][which-1u]):(int32_t)k->src[fx];
+}
 static struct duck_bank *duck_bank_checked(void);
 static void duck_param(struct duck_bank *b,unsigned fx,unsigned which,int32_t value) {
     struct duck_fx *d=&b->fx[fx];
     duck_set(d,which,value);
     if(which==0 && DUCK_SRC_IS_MIDI(d->d_src))d->midi_seen=b->midi_count[d->d_src-DUCK_SRC_MIDI0];
-    if(which<DUCK_IDS)DUCK_LINK->keep[fx][which]=duck_keep_value(which,d->p[which]);
+    if(which<DUCK_IDS)duck_keep(fx,which,d->p[which]);
     duck_keys(b);
+    duck_publish(b);
 }
 /* An FX1 duck setting from the delay's queue. */
 void duck_event1(unsigned id,int32_t value) {
@@ -26,15 +41,15 @@ void duck_event1(unsigned id,int32_t value) {
  * kept in backup SRAM from before are applied until the project sends its
  * own (it does on load); without them the ducks start Off. */
 static __attribute__((noinline,unused)) void duck_fill(struct duck_bank *b,int kept) {
-    volatile struct duck_link *k=DUCK_LINK;
     uint32_t *w=(uint32_t *)b;
     for(unsigned i=0;i<sizeof *b/4u;i++)w[i]=0;
     for(unsigned f=0;f<2;f++) {
         duck_reset(&b->fx[f]);
-        if(kept)for(unsigned i=0;i<DUCK_IDS;i++)duck_set(&b->fx[f],i,duck_kept_value(i,k->keep[f][i]));
+        if(kept)for(unsigned i=0;i<DUCK_IDS;i++)duck_set(&b->fx[f],i,duck_kept(f,i));
     }
     b->magic=DUCK_BANK_MAGIC;
     duck_keys(b);
+    duck_publish(b);
 }
 void duck_allocate(void) {
     volatile struct duck_link *k=DUCK_LINK;
@@ -42,11 +57,11 @@ void duck_allocate(void) {
     k->magic=0;k->bank=0;
     uint32_t cursor=*(volatile uint32_t *)0x24000004u;
     uint32_t limit=*(volatile uint32_t *)0x24000000u;
-    if(cursor>=0xc0000000u && cursor<=limit && DUCK_ALLOC<=limit-cursor && cursor<=0xc3400000u-DUCK_ALLOC) {
+    if(cursor>=0xc0000000u && cursor<=limit && limit<=0xc3400000u && DUCK_ALLOC<=limit-cursor) {
         struct duck_bank *b=((struct duck_bank *(*)(unsigned))0x080412a5u)(DUCK_ALLOC);
         if(b) {
             duck_fill(b,kept);
-            if(!kept)for(unsigned f=0;f<2;f++)for(unsigned i=0;i<DUCK_IDS;i++)k->keep[f][i]=duck_keep_value(i,b->fx[f].p[i]);
+            if(!kept)for(unsigned f=0;f<2;f++)for(unsigned i=0;i<DUCK_IDS;i++)duck_keep(f,i,b->fx[f].p[i]);
             k->bank=b;k->magic=DUCK_LINK_MAGIC;
         }
     }
@@ -100,7 +115,9 @@ static __attribute__((noinline,unused)) void duck_run(struct duck_bank *b,unsign
         }
     }
     float g0,g1;
-    if(!duck_block(d,n,&g0,&g1) || bus->silent || !bus->l)return;
+    int scale=duck_block(d,n,&g0,&g1);
+    if(!duck_on(d) && d->gain==1.f)duck_publish(b);   /* settled: the node stops calling */
+    if(!scale || bus->silent || !bus->l)return;
     duck_apply(bus->l,bus->stereo?bus->r:0,n,g0,g1);
 }
 /* FX1 return, at the end of the delay block. The reverb runs before the

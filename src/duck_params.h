@@ -20,6 +20,9 @@ static inline int duck_which(unsigned fx,unsigned id) {
 #define DUCK_IS1(id) (duck_which(0,(id))>=0)
 #define DUCK_IS2(id) (duck_which(1,(id))>=0)
 #define DUCK_IS(id) (DUCK_IS1(id) || DUCK_IS2(id))
+/* FX2's ids as a cheap test for hot audio-core loops (0x155, inside the
+ * range, is the reverb Style: callers that see it handle it first). */
+#define DUCK_IS2_FAST(id) ((unsigned)(id)-0x151u<6u || (unsigned)(id)==0x1f6u)
 /* Src: Off, a track's level (T1..T12), the transport clock (1/16 .. 1 bar,
  * while it plays) or a MIDI note-on on one channel (stock sidechain's three
  * trigger kinds). */

@@ -26,7 +26,12 @@ struct duck_bank {
     uint32_t midi_count[16];       /* note-ons per channel (synth MIDI hook) */
     struct duck_proxy proxy;
 };
-struct duck_link {uint32_t magic;struct duck_bank *bank;int16_t keep[2][DUCK_IDS];};
+/* flags: bits 0..11 key tracks (the gate node measures them), bit 12 FX1
+ * needs its block (on, or not yet back at unity), bit 13 the same for FX2.
+ * The audio nodes test only these, so an idle duck costs a few loads.
+ * src / keep: the twelve settings (Thresh in centi-dB), for a cleared block. */
+#define DUCK_FLAG_FX(fx) (1u<<(12u+(fx)))
+struct duck_link {uint32_t magic;struct duck_bank *bank;uint16_t flags;int8_t src[2];int16_t keep[2][DUCK_IDS-1u];};
 #define DUCK_LINK ((volatile struct duck_link *)0x38800e60u)
 #define DUCK_LINK_MAGIC 0x4455434bu
 #define DUCK_BANK_MAGIC 0x44434b31u
@@ -44,16 +49,14 @@ static inline struct duck_bank *duck_bank(void) {
 }
 /* Settings are kept as int16: Thresh in centi-dB (-6000..0). */
 static inline int16_t duck_keep_value(unsigned which,int32_t v){return (int16_t)(which==1?v/10:v);}
+static inline uint32_t duck_flags(void){volatile struct duck_link *k=DUCK_LINK;return k->magic==DUCK_LINK_MAGIC?k->flags:0u;}
 static inline int32_t duck_kept_value(unsigned which,int16_t v){return which==1?(int32_t)v*10:(int32_t)v;}
 struct duck_bus {uint32_t cap,frames;float *l,*r;uint8_t silent,stereo;};
 /* Track key, from the gate node. */
+/* Track key, from the gate node (only for a track in duck_flags()). */
 static inline void duck_peak(unsigned ch,float peak) {
     struct duck_bank *b=duck_bank();
     if(b && ch<12u)b->peak[ch]=peak;
-}
-static inline int duck_is_key(unsigned ch) {
-    struct duck_bank *b=duck_bank();
-    return b && ch<12u && (b->key_mask>>ch&1u);
 }
 /* MIDI note-on, from the synth's MIDI hook. */
 static inline void duck_midi(const uint8_t *m) {

@@ -402,6 +402,10 @@ static void dly_body_events(uint8_t *obj,void *ctx,struct bus *b) {
     b->silent=silent;obj[0x80]=flag;
     gate[0x14]=g14;gate[0x15]=g15;*(uint32_t *)(gate+0x18)=g18;
 }
+/* FX1 duck (duck_m7.h): only when it, or a track key, needs the block. */
+static void __attribute__((noinline)) duck_fx1_idle(uint8_t *obj,void *ctx) {
+    if(duck_flags()&(DUCK_FLAG_FX(0)|0xfffu))duck_fx1(obj,ctx);
+}
 /* Stasis / Blur for one block, kept out of line (the delay modes' code is
  * unchanged). */
 static void __attribute__((noinline)) frz_run(struct spectral_freeze *frz,void *ctx,float *l,float *r,unsigned n) {
@@ -434,7 +438,7 @@ unsigned dly_process(uint8_t *obj, void *ctx)
         else if (ev.id == D_SEND) d->send = ev.value;
         else if (ev.id == D_PITCH) d->pitch = ev.value;
         else if (ev.id == D_PITCHON) d->pitch_on = ev.value;
-        else if (DUCK_IS1(ev.id)) duck_event1(ev.id,ev.value);
+        else duck_event1(ev.id,ev.value);   /* FX1 duck settings; the engine checks the id */
     }
     /* Leaving Freeze mode stops it; pad[0] marks a Freeze that ran, so other
      * modes pay one flag read per block. */
@@ -457,7 +461,7 @@ unsigned dly_process(uint8_t *obj, void *ctx)
         }
         fw_dly_body(obj,ctx);
         rc_step_o2(RC_STATE(obj),(uint32_t *)(obj+0x30),0);
-        duck_fx1(obj,ctx);
+        duck_fx1_idle(obj,ctx);
         uint8_t *next=*(uint8_t **)(obj+8);
         return next?(*(process_fn **)next)[3](next,ctx):1;
     }
@@ -587,7 +591,7 @@ unsigned dly_process(uint8_t *obj, void *ctx)
     }
     /* Duck the FX1 return after its send to the reverb was taken: the
      * reverb has a duck of its own. */
-    duck_fx1(obj,ctx);
+    duck_fx1_idle(obj,ctx);
     uint8_t *next = *(uint8_t **)(obj + 0x08);
     if (!next)
         return 1;

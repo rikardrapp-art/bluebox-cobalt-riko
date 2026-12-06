@@ -24,9 +24,10 @@ stock_defs=bytes(s.mem_read(u32(s,DEFS),0x3934))
 check(call(u,G['learn_defs_build'],0) is not None and u32(u,DEFS)!=0,'learn_defs_build runs the stock build')
 defs=bytes(u.mem_read(u32(u,DEFS),0x3934))
 OURS=[0x43,0x3a,0x3d,0x4a,0x4b,*range(0x1a0,0x1ba),*range(0x19c,0x1a0),0x1e6,0x1e7,0x1eb,0x1ec,0x1ed,0x1ee,0x1ef,0x1df,0x1e0] # Freeze 0x19c-0x19f, 0x1e6; G30 Spiral 0x1df, 0x1e0
+DUCK=[0x1e1,0x1e2,0x1e3,0x1e4,0x1e5,0x1f5,0x1f6,0x151,0x152,0x153,0x154,0x156]  # FX duck ids, duck_params.h
 SYNTH_INSERT=[*range(0x1ba,0x1d6),*range(0x1d7,0x1df)] # checked in test_s9b_midi_map.py
 check(all(struct.unpack_from('<H',stock_defs,i*28)[0]==0 for i in OURS),'the stock M7 table has none of these ids (why their CCs gave 0)')
-check(all(defs[i*28:i*28+28]==stock_defs[i*28:i*28+28] for i in range(0x20b) if i not in OURS+[0x155]+SYNTH_INSERT),'every other stock M7 definition is unchanged')
+check(all(defs[i*28:i*28+28]==stock_defs[i*28:i*28+28] for i in range(0x20b) if i not in OURS+[0x155]+SYNTH_INSERT+DUCK),'every other stock M7 definition is unchanged')
 m4=heap_machine(patched,0x8103128,0xc0010000);call(m4,0x8134cb8,0);T4=u32(m4,0x3001eb30)
 def fields(d):return d[2],*struct.unpack_from('<iii',d,12)
 bad=[hex(i) for i in OURS+[0x155] if fields(defs[i*28:i*28+28])!=fields(bytes(m4.mem_read(T4+i*28,28)))]

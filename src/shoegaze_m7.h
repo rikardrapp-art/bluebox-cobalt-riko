@@ -36,7 +36,7 @@ unsigned sg_reverb_process(uint8_t *obj,void *ctx) {
     /* Custom style never reaches the stock preset table. Native params and
      * bypass still use the actual desktop setter; queue is inspected once
      * more, as in the established delayed-send bridge. It is not consumed. */
-    for(unsigned i=0;fw_next_ev(q,i,&ev);i++)if(ev.type==0x39 && ev.id!=0x155 && !sg_id(ev.id) && !DUCK_IS(ev.id))
+    for(unsigned i=0;fw_next_ev(q,i,&ev);i++)if(ev.type==0x39 && ev.id!=0x155 && !sg_id(ev.id) && !DUCK_IS2_FAST(ev.id))
         ((void (*)(float,uint8_t *,unsigned))0x08044da5u)((float)ev.value,obj,ev.id);
     if(!s) {
         ((void (*)(float,uint8_t *,unsigned))0x08044da5u)(0.f,obj,0x155);

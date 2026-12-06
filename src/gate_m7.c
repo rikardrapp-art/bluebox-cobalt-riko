@@ -62,7 +62,7 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
     int metering=mix && *(uint16_t *)(mix+0xe6c)==NG_ID;
     int active=g->threshold!=NG_OFF || g->gain!=1.f;
     /* An FX duck keyed by this track (duck_m7.h) uses the same scan. */
-    int key=duck_is_key(ch);
+    int key=(int)(duck_flags()>>ch&1u);
     float diag_left=0.f,diag_right=0.f;
     if(active || metering || key) {
         unsigned port=(*(unsigned (**)(void *))(*(uint32_t *)obj+0x54))(obj);
