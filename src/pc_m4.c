@@ -10,6 +10,7 @@
  *   attributes pcmap0..pcmap127; see ../../bluebox-pc-map/INVESTIGATION.md).
  * Built as its own payload, so Cobalt's M4 code layout is unchanged. */
 #include "shared.h"
+#include "duck_params.h"
 typedef int (*get_fn)(void *,unsigned);
 #define fw_get ((get_fn)0x08120235u)
 typedef void (*def_fn)(void *,unsigned,unsigned,const char *,int,int,const char *);
@@ -44,6 +45,9 @@ static void sc_boot(void);
 #define PC_TRACK_KNOB8 0x1e8u /* S24 Tools "Track Knob 8" (key trkknob8): 0 Gate, 1 OUT3 (OUT2 Mode Mono only);
                                 read by gate_m4.h. A stock definition id free in stock and in Cobalt. */
 #define PC_CELL_SCENES 0x17u /* edit page (B page) cells of our own */
+#define PC_CELL_DUCK1 0x1du /* FX1 / FX2 Duck pages: A on FX1 / FX2 (duck_params.h) */
+#define PC_CELL_DUCK2 0x1eu
+#define PC_IS_DUCK_CELL(c) ((c)==PC_CELL_DUCK1 || (c)==PC_CELL_DUCK2)
 #define PC_CELL_MIDI 0x1bu
 #define PC_PAGE_MAIN 8u
 #define PC_PAGE_PROJ 0x18u
@@ -190,6 +194,24 @@ void pc_defs_hook(void *table,unsigned id,unsigned type,const char *label,int mi
     def_enum(table,PC_USER_ROW,"User Settings",midi_open,1,"usermenu"); /* one value, like MIDI Settings */
     static const char *const off_on[2]={"Off","On"};
     def_enum(table,PC_HIDE_TEMPLATE,"Hide DEFAULT:",off_on,2,"hidedefault");
+    /* FX1 / FX2 return ducking (duck_params.h): FX1 in the delay set, FX2 in
+     * the reverb set, so both save with the project and reach their FX. */
+    static const char *const duck_src[DUCK_SRC_COUNT]={"Off",
+        "Track 1","Track 2","Track 3","Track 4","Track 5","Track 6","Track 7","Track 8","Track 9","Track 10","Track 11","Track 12",
+        "Clock 1/16","Clock 1/8","Clock 1/4","Clock 1/2","Clock 1 bar",
+        "MIDI Ch 1","MIDI Ch 2","MIDI Ch 3","MIDI Ch 4","MIDI Ch 5","MIDI Ch 6","MIDI Ch 7","MIDI Ch 8",
+        "MIDI Ch 9","MIDI Ch 10","MIDI Ch 11","MIDI Ch 12","MIDI Ch 13","MIDI Ch 14","MIDI Ch 15","MIDI Ch 16"};
+    static const char *const duck_keys[2][DUCK_IDS]={
+        {"fx1ducksrc","fx1duckthr","fx1duckdepth","fx1duckatk","fx1duckhold","fx1duckrel"},
+        {"fx2ducksrc","fx2duckthr","fx2duckdepth","fx2duckatk","fx2duckhold","fx2duckrel"}};
+    for(unsigned fx=0;fx<2u;fx++) {
+        def_enum(table,DUCK_ID(fx,0),"Duck Src:",duck_src,DUCK_SRC_COUNT,duck_keys[fx][0]);
+        STOCK_DEF(table,DUCK_ID(fx,1),7,"Thresh:",DUCK_THR_MIN,DUCK_THR_MAX,duck_keys[fx][1]);
+        STOCK_DEF(table,DUCK_ID(fx,2),8,"Depth:",0,1000,duck_keys[fx][2]);
+        STOCK_DEF(table,DUCK_ID(fx,3),1,"Attack ms:",DUCK_ATTACK_MIN,DUCK_ATTACK_MAX,duck_keys[fx][3]);
+        STOCK_DEF(table,DUCK_ID(fx,4),1,"Hold ms:",DUCK_HOLD_MIN,DUCK_HOLD_MAX,duck_keys[fx][4]);
+        STOCK_DEF(table,DUCK_ID(fx,5),1,"Release ms:",DUCK_RELEASE_MIN,DUCK_RELEASE_MAX,duck_keys[fx][5]);
+    }
     sc_boot(); /* runs once per boot, before the main loop */
 }
 /* settings.tml defaults: the reader only fills tags present here. */
@@ -581,6 +603,13 @@ int pc_page_rows(void *session,uint16_t *cell,void *list) {
         for(unsigned i=0;i<sizeof ids/sizeof ids[0];i++)append(list,ids[i],fw_get(PC_SETTINGS,ids[i]));
         return 1;
     }
+    if(PC_IS_DUCK_CELL(*cell)){
+        /* FX1's settings at session+0xe48, FX2's at +0xe58 (delay_m4.h) */
+        unsigned fx=*cell==PC_CELL_DUCK2;
+        *(uint32_t *)list=0;
+        for(unsigned i=0;i<DUCK_IDS;i++)append(list,DUCK_ID(fx,i),fw_get(PC_SESSION+(fx?0xe58u:0xe48u),DUCK_ID(fx,i)));
+        return 1;
+    }
     return ((int (*)(void *,uint16_t *,void *))0x08121cf5u)(session,cell,list);
 }
 /* Bank # n (1-128) already belongs to a project other than h. */
@@ -604,6 +633,12 @@ void pc_knob(void *session,uint16_t *cell,unsigned id,int value,int extra) {
             if(pc_bank_taken(n,*sc_field(F_BANK_HASH)))pc_toast(T_BANK_USED,n); /* warn while turning */
             else if(*sc_field(F_TOAST)>>8==T_BANK_USED)*sc_field(F_TOAST_UNTIL)=PC_UI_NOW;
         }
+        return;
+    }
+    if(PC_IS_DUCK_CELL(*cell)){
+        /* as an FX1 / FX2 knob: stored in the project and sent to the FX */
+        uint16_t fx=*cell==PC_CELL_DUCK2?0x15:0x14;
+        knob(session,&fx,id,value,extra);
         return;
     }
     if(*cell==PC_CELL_MIDI || *cell==PC_CELL_USER){
@@ -670,9 +705,27 @@ int pc_edit_event(void *view,struct pc_event *e) {
  * it), A switches the FX1 list between Delay and Spectral (delay_m4.h,
  * through the FX1 page record in backup SRAM 0x38800ca0). */
 struct fx1_a_hook {uint32_t magic;void *popup;uint32_t open,spectral,flipped;void (*a_flip)(void);};
+/* Duck pages: A on FX1 / FX2 (pages 14/15, 16/17, no list open) shows the
+ * edit page with that FX's six duck rows; A there shows the FX page again
+ * (the page under it is still current). Returns 1 when A was used. */
+static unsigned pc_duck_a(void *session) {
+    uint32_t app=PC_APP;
+    if(!pc_ram(app,0x150cb0u))return 0;
+    uint32_t shown=*(uint32_t *)(app+0x2b4u);
+    unsigned cell=*(uint16_t *)(app+0x1e978u+0xa3e0u);
+    unsigned page=PC_PAGE;
+    if(page<14u || page>17u)return 0;
+    if(shown==app+0x1e978u && PC_IS_DUCK_CELL(cell)) {
+        ((void (*)(void *,unsigned,unsigned,unsigned))0x08122509u)(session,page,0,0);
+        return 1;
+    }
+    pc_post_ui(0xabu,page<16u?PC_CELL_DUCK1:PC_CELL_DUCK2);
+    return 1;
+}
 void pc_button_a(void *session,unsigned arg) {
     ((void (*)(void *,unsigned))0x08123819u)(session,arg);
     const uint8_t *st=(const uint8_t *)session+0x739au;
+    if(st[0]!=18u && pc_duck_a(session))return;
     if(st[0]==18u && (unsigned)st[1]-14u<2u) {
         const struct fx1_a_hook *h=(const struct fx1_a_hook *)0x38800ca0u;
         uint32_t fn=(uint32_t)h->a_flip;

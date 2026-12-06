@@ -1,5 +1,6 @@
 #include <stdint.h>
 #include "synth_voice.h"
+#include "duck_m7.h"
 /* M7-only pointer registry. RC occupies [0x120,0x17c); Gate acceleration
  * starts at 0x1c0. Voices and samples live in native owned heap objects. */
 struct synth_bank {uint32_t magic;synth_voice* voice[12];};
@@ -77,5 +78,6 @@ extern "C" unsigned synth_source_process(uint8_t* obj,void* ctx) {
 extern "C" void synth_midi_dispatch(void* mapper,const uint8_t* message,void* ctx) {
     synth_bank* b=synth_registry();
     for(unsigned i=0;i<12;i++)if(b->voice[i])synth_midi(b->voice[i],message);
+    duck_midi(message);   /* FX duck MIDI triggers (duck_m7.h) */
     ((void(*)(void*,const uint8_t*,void*))0x0804f0c5u)(mapper,message,ctx);
 }

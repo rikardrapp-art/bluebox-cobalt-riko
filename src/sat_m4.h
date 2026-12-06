@@ -3,6 +3,7 @@
 #include "tape_params.h"
 #include "insert_params.h"
 #include "synth_params.h"
+#include "duck_params.h"
 /* Desktop 1.5.2 native parameter registration; verified unused id 0x43.
  * Preserve the final stock definition/default before appending our own. */
 typedef void (*def_fn)(void *,unsigned,unsigned,const char *,int,int,const char *);
@@ -151,7 +152,10 @@ void sg_defaults_ui(void *set,unsigned id,int value) {
     STOCK_ADD(set,id,value);
     static const struct {uint16_t id;int16_t value;} defaults[]={
         {SG_SAT,350},{SG_SIZE,600},{SG_DIFF,750},{SG_MOD,250},
-        {SG_RATE,200},{SG_HICUT,5500},{SG_LOCUT,120}
+        {SG_RATE,200},{SG_HICUT,5500},{SG_LOCUT,120},
+        /* FX2 duck (duck_params.h): Off */
+        {DUCK2_SRC,DUCK_SRC_OFF},{DUCK2_SRC+1,DUCK_THR_DEFAULT},{DUCK2_SRC+2,DUCK_DEPTH_DEFAULT},
+        {DUCK2_SRC+3,DUCK_ATTACK_DEFAULT},{DUCK2_SRC+4,DUCK_HOLD_DEFAULT},{DUCK2_SRC+5,DUCK_RELEASE_DEFAULT}
     };
     for(unsigned i=0;i<sizeof(defaults)/sizeof(defaults[0]);i++)
         STOCK_ADD(set,defaults[i].id,defaults[i].value);
@@ -166,7 +170,10 @@ void dly_defaults(void *set) {
         {F_FREEZE,0},{F_FADE,300},{F_DRIFT,150},{F_TONE,750},{F_LEVEL,500},{F_TIME,3},{F_TMODE,0},   /* G26: Time 1/8 */
        
         {B_BLUR,500},{B_DRIFT,0},{B_TONE,750},{B_LEVEL,475},   /* G34: Flux Level -5% */
-        {S_SHIFT,832},{S_SPREAD,0}   /* G33: Spiral, about +77 Hz a repeat (was 700, +5 Hz) */
+        {S_SHIFT,832},{S_SPREAD,0},   /* G33: Spiral, about +77 Hz a repeat (was 700, +5 Hz) */
+        /* FX1 duck (duck_params.h): Off */
+        {DUCK1_SRC,DUCK_SRC_OFF},{DUCK1_SRC+1,DUCK_THR_DEFAULT},{DUCK1_SRC+2,DUCK_DEPTH_DEFAULT},
+        {DUCK1_SRC+3,DUCK_ATTACK_DEFAULT},{DUCK1_SRC+4,DUCK_HOLD_DEFAULT},{DUCK1_SRC+5,DUCK_RELEASE_DEFAULT}
     };
     for(unsigned i=0;i<sizeof(defaults)/sizeof(defaults[0]);i++)
         STOCK_ADD(set,defaults[i].id,defaults[i].value);

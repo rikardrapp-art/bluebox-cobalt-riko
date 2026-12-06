@@ -8,6 +8,7 @@ in each version, the [CHANGELOG](CHANGELOG.md).
 
 - [FX1 delay modes](#fx1-delay-modes)
 - [FX2 Gazer reverb](#fx2-gazer-reverb)
+- [FX return ducking](#fx-return-ducking)
 - [Track inserts](#track-inserts)
 - [Synth tracks](#synth-tracks)
 - [DJ EQ and filter](#dj-eq-and-filter)
@@ -203,6 +204,31 @@ front.
 | Mod Depth | Pitch modulation of the reverb tail (chorus-like shimmer) |
 | Rate mHz | Modulation speed, 10–2000 mHz (0.01–2 Hz) |
 | Hi C / Lo C | High and low cut on the sound going into the reverb |
+
+## FX return ducking
+
+> Not yet tested on hardware (branch `duck`).
+
+The FX1 (delay) and FX2 (reverb) returns can each duck, like the stock
+track sidechain: the return is turned down when a kick, a clock step or a
+MIDI note arrives, then swells back. It works on every delay mode and every
+reverb style, Gazer included, and comes after the FX, so tails keep running
+underneath.
+
+Open FX1 or FX2 and press **A** for its **Duck** page; **A** again goes back.
+The settings are saved with the project, in scenes, and can be MIDI-learned.
+
+| Control | What it does |
+|---|---|
+| Duck Src | **Off**, **Track 1–12** (that track's input level), **Clock 1/16 … 1 bar** (the transport's steps, while it plays) or **MIDI Ch 1–16** (any note-on on that channel) |
+| Thresh | Track sources only: the level, −60 to 0 dB, at which the track ducks the return |
+| Depth | How far the return goes down: 100 % is silence, 50 % is −6 dB |
+| Attack ms | 0–500 ms to reach full depth |
+| Hold ms | 0–1000 ms held at full depth (for a track: after its level falls under Thresh) |
+| Release ms | 10–2000 ms back to full level |
+
+**CPU:** one envelope per FX and one multiply per sample. Off costs nothing.
+A track source uses the level scan the Gate already does.
 
 ## Track inserts
 

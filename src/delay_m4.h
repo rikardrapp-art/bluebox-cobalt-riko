@@ -32,6 +32,7 @@ unsigned dly_parameters(void *app,short *slot,void *list) {
         uint16_t ids[16],id;int values[16],value;unsigned count=0;
         for(unsigned i=0;((unsigned (*)(void *,unsigned,uint16_t *,int *,void *))0x08138505u)(list,i,&id,&value,0);i++) {
             if(id>=SG_SAT && id<=SG_LOCUT)continue;
+            if(DUCK_IS(id))continue; /* the Duck page (A) */
             if(count<16){ids[count]=id;values[count++]=value;}
         }
         fw_clear(list);
@@ -64,6 +65,7 @@ unsigned dly_parameters(void *app,short *slot,void *list) {
         for(unsigned i=0;((unsigned (*)(void *,unsigned,uint16_t *,int *,void *))0x08138505u)(list,i,&id,&value,0);i++) {
             if((id>=G_MODE && id<=T_WILD) || id==T_LOCUT)continue; /* Lo C: Tape inserts it below */
             if(F_IS_FREEZE(id))continue; /* Freeze's own controls */
+            if(DUCK_IS(id))continue; /* the Duck page (A) */
             if(id==S_SHIFT || id==S_SPREAD)continue; /* G30: Spiral maps them from Pitch's slots */
             int mode=fx_mode(app);
             if(mode==2 && (id==0x4a || id==0x4b))continue;

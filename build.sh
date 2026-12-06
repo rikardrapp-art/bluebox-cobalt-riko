@@ -13,7 +13,7 @@ for core in 7 4; do
   "$CC" -mcpu="cortex-m$core" -mfpu="$FPU" -mthumb -mfloat-abi=hard -Os \
     -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
     -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
-    -T "src/cm$core.ld" -o "build/cm$core.elf" "src/cm${core}_cpu.c"
+    -T "src/cm$core.ld" -o "build/cm$core.elf" "src/cm${core}_cpu.c" $( [ "$core" = 7 ] && echo src/duck_engine_m7.c || true)
   "$OBJCOPY" -O binary -j .cave "build/cm$core.elf" "build/cm$core.bin"
   "$NM" "build/cm$core.elf" > "build/cm$core.symbols"
 done
@@ -38,7 +38,12 @@ done
 "$NM" build/gr7.elf > build/gr7.symbols
 "$CC" $M7_FLAGS -Os -c -o build/delay7_main.o src/delay_m7.c
 "$CC" $M7_FLAGS -O2 -fno-tree-loop-distribute-patterns -c -o build/delay7_fast.o src/dsp_fast_m7.c
-"$CC" $M7_FLAGS -Wl,--build-id=none,-e,0 -T src/delay7.ld \
+# FX duck engine (duck_engine_m7.c) lives in the cm7 payload, built first.
+DUCK_SYMS=""
+for s in duck_param duck_bank_checked duck_allocate duck_fx1 duck_reverb; do
+  DUCK_SYMS="$DUCK_SYMS -Wl,--defsym=$s=0x$(awk -v s=$s '$3==s{print $1}' build/cm7.symbols)"
+done
+"$CC" $M7_FLAGS -Wl,--build-id=none,-e,0 $DUCK_SYMS -T src/delay7.ld \
   -o build/delay7.elf build/delay7_main.o build/delay7_fast.o
 "$OBJCOPY" -O binary -j .cave build/delay7.elf build/delay7.bin
 "$NM" build/delay7.elf > build/delay7.symbols

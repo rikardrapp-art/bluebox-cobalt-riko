@@ -36,6 +36,9 @@ static const struct learn_range learn_ranges[]={
     {0x1e7,5,0,7,0,0},{0x1eb,5,0,2,0,0},   /* Freeze Time, Mode */
     {0x1ec,8,0,0,0,1000},{0x1ed,8,0,0,0,1000},{0x1ee,8,0,0,0,1000},{0x1ef,8,0,0,0,1000},   /* Blur */
     {0x1df,8,0,0,0,1000},{0x1e0,4,0,0,0,1},   /* G30 Spiral Shift, Spread */
+    /* FX1 / FX2 duck: Src, Thresh, Depth, Attack, Hold, Release */
+    {0x1fd,5,0,34,0,0},{0x1fe,7,0,0,-60000,0},{0x1ff,8,0,0,0,1000},{0x200,1,0,0,0,500},{0x201,1,0,0,0,1000},{0x202,1,0,0,10,2000},
+    {0x203,5,0,34,0,0},{0x204,7,0,0,-60000,0},{0x205,8,0,0,0,1000},{0x206,1,0,0,0,500},{0x207,1,0,0,0,1000},{0x208,1,0,0,10,2000},
     LEARN_EXTRA_RANGES
 };
 void learn_defs_build(void *owner) {

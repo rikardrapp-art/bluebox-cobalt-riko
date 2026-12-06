@@ -1,5 +1,6 @@
 #include "shared.h"
 #include "noise_gate.h"
+#include "duck_m7.h"
 #include "gate_diag_m7.h"
 #include "insert_drive.h"
 void insert_drive_audio(struct insert_drive *,float *,float *,unsigned);
@@ -60,8 +61,10 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
     uint8_t *mix=NG_BANK->meter_ctx;
     int metering=mix && *(uint16_t *)(mix+0xe6c)==NG_ID;
     int active=g->threshold!=NG_OFF || g->gain!=1.f;
+    /* An FX duck keyed by this track (duck_m7.h) uses the same scan. */
+    int key=duck_is_key(ch);
     float diag_left=0.f,diag_right=0.f;
-    if(active || metering) {
+    if(active || metering || key) {
         unsigned port=(*(unsigned (**)(void *))(*(uint32_t *)obj+0x54))(obj);
         struct ng_bus *bus=((struct ng_bus *(*)(void *,unsigned))0x0805331du)(ctx,port);
         unsigned n=((unsigned (*)(void *))0x0804cd41u)(bus);if(n>32)n=32;
@@ -71,6 +74,7 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
             right=bus->stereo && bus->r?ng_scan(bus->r,n):left;
         }
         if(metering){NG_BANK->input_peak[ch][0]=left;NG_BANK->input_peak[ch][1]=right;}
+        if(key)duck_peak(ch,left>right?left:right);
         diag_left=left;diag_right=right;
         if(active) {
             if(bus->silent || !bus->n)ng_process_peak(g,0,0,n,0.f);

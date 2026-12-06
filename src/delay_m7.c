@@ -1,5 +1,6 @@
 /* Desktop 1.5.2 delay port, adapted from Bluelex dly_m7.h. See NOTICE.md. */
 #include "shared.h"
+#include "duck_m7.h"
 #include "granular.h"
 #include "shoegaze.h"
 /* Granular/Shoegaze hot loops, compiled separately at -O2 (dsp_fast_m7.c).
@@ -433,6 +434,7 @@ unsigned dly_process(uint8_t *obj, void *ctx)
         else if (ev.id == D_SEND) d->send = ev.value;
         else if (ev.id == D_PITCH) d->pitch = ev.value;
         else if (ev.id == D_PITCHON) d->pitch_on = ev.value;
+        else if (DUCK_IS1(ev.id)) {struct duck_bank *db=duck_bank_checked();if(db)duck_param(db,0,ev.id-DUCK1_SRC,ev.value);}
     }
     /* Leaving Freeze mode stops it; pad[0] marks a Freeze that ran, so other
      * modes pay one flag read per block. */
@@ -455,6 +457,7 @@ unsigned dly_process(uint8_t *obj, void *ctx)
         }
         fw_dly_body(obj,ctx);
         rc_step_o2(RC_STATE(obj),(uint32_t *)(obj+0x30),0);
+        duck_fx1(obj,ctx);
         uint8_t *next=*(uint8_t **)(obj+8);
         return next?(*(process_fn **)next)[3](next,ctx):1;
     }
@@ -582,6 +585,9 @@ unsigned dly_process(uint8_t *obj, void *ctx)
         }
         d->stash_n = n;
     }
+    /* Duck the FX1 return after its send to the reverb was taken: the
+     * reverb has a duck of its own. */
+    duck_fx1(obj,ctx);
     uint8_t *next = *(uint8_t **)(obj + 0x08);
     if (!next)
         return 1;
@@ -664,7 +670,7 @@ static void frz_allocate(void) {
 /* Stock styles are retained; the experimental style has independent state. */
 unsigned delay_reverb_process(uint8_t *obj,void *ctx) {
     dly_send_into(obj,ctx);
-    return sg_reverb_process(obj,ctx);
+    return duck_reverb(obj,ctx,sg_reverb_process);   /* FX2 duck (duck_engine_m7.h) */
 }
 
 /* Native graph creates the single delay before audio starts. Reset volatile FX
@@ -690,5 +696,6 @@ unsigned dly_construct(uint8_t *obj) {
     sg_allocate();
     fsh_allocate();
     frz_allocate();
+    duck_allocate();
     return result;
 }

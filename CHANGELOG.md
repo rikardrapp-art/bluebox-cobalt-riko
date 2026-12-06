@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (branch `duck`, not yet tested on hardware)
+
+- **FX return ducking:** FX1 and FX2 each get a Duck page (A on the FX
+  page): Src (Track 1–12 level, Clock 1/16–1 bar, MIDI Ch 1–16), Thresh,
+  Depth, Attack, Hold, Release. Works on every delay mode and reverb style;
+  saved in projects and scenes, MIDI-learnable. See the
+  [manual](MANUAL.md#fx-return-ducking).
+
 ## v1.3.0
 
 Synth tracks, track inserts, spectral FX1 sends, a DJ EQ and an Out 2
