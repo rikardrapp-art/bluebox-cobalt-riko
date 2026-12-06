@@ -51,14 +51,14 @@ static int64_t markers_position(void) {
     return *(int64_t *)(MK_SESSION+0x73e0u);
 }
 
-/* MARK: a marker on the nearest bar (the transport page stays on whole bars
- * for gear on MIDI clock); one already there is removed. Stored as beats, so
- * finer markers can come later. */
-static void markers_toggle(int64_t at) {
+/* MARK: a marker on the nearest grid line of SNAP (at least a beat: markers
+ * are stored as beats); one already there is removed. */
+static void markers_toggle(int64_t at,int32_t grid) {
     int32_t beats[MARKERS_MAX];
     markers_read(beats);
     int32_t a=at<0 ? 0 : at>0x3fffffff ? 0x3fffffff : (int32_t)at;   /* ticks fit 32 bits */
-    int32_t beat=(a+MK_BAR/2)/MK_BAR*4;
+    if(grid<MARKERS_BEAT)grid=MARKERS_BEAT;
+    int32_t beat=(a+grid/2)/grid*(grid/MARKERS_BEAT);
     for(unsigned i=0;i<MARKERS_MAX;i++)
         if(beats[i]==beat){beats[i]=-1;markers_write(beats);return;}
     for(unsigned i=0;i<MARKERS_MAX;i++)
@@ -79,12 +79,6 @@ static int64_t markers_next(int64_t from,int dir) {
     return best;
 }
 
-/* One knob step for IN / OUT on the transport page: the next whole bar. */
-static int64_t markers_step(int64_t from,int dir) {
-    int32_t f=from<0 ? 0 : from>0x3fffffff ? 0x3fffffff : (int32_t)from;
-    return dir>0 ? (int64_t)(f/MK_BAR+1)*MK_BAR : (f>0 ? (int64_t)((f-1)/MK_BAR)*MK_BAR : 0);
-}
-
 /* Snap grid in ticks for SNAP's value (Bar, 1/4, 1/8, 1/16); 0 = Off. */
 static int32_t markers_grid(unsigned snap) {
     static const int32_t grid[SNAP_COUNT]={MK_BAR,MARKERS_BEAT,MARKERS_BEAT/2,MARKERS_BEAT/4,0};
@@ -99,9 +93,10 @@ static int64_t markers_snap_step(int64_t from,int dir,unsigned snap) {
     if(!g)return dir>0 ? (int64_t)f+MK_FINE : (f>MK_FINE ? (int64_t)f-MK_FINE : 0);
     return dir>0 ? (int64_t)(f/g+1)*g : (f>0 ? (int64_t)((f-1)/g)*g : 0);
 }
-/* The nearest whole bar (LOOP / PUNCH stay on bars for gear on MIDI clock). */
-static int64_t markers_round_bar(int64_t at) {
+/* The nearest grid line of SNAP (Off: exact). */
+static int64_t markers_round(int64_t at,unsigned snap) {
     int32_t a=at<0 ? 0 : at>0x3fffffff ? 0x3fffffff : (int32_t)at;
-    return (int64_t)((a+MK_BAR/2)/MK_BAR)*MK_BAR;
+    int32_t g=markers_grid(snap);
+    return g ? (int64_t)((a+g/2)/g)*g : a;
 }
 #endif

@@ -35,9 +35,9 @@ def machine_with(image,name='Proj'):
  u.sent=[];stub(u,0x8108784,lambda q:u.sent.append((q.reg_read(UC_ARM_REG_R1),q.reg_read(UC_ARM_REG_R2),q.reg_read(UC_ARM_REG_R3))))
  call(u,0x8120202,APP+0xee8,8);call(u,0x812028e,APP+0xee8,0x165,3)   # take counter: takes 1, 2 recorded
  # EDIT page block: buttons, then struct edit_state {page, title[32], copy(24), store*}
- blk=HEAP[0];HEAP[0]+=10*160+64+16;w32(u,LINE+12,blk)
+ blk=HEAP[0];HEAP[0]+=11*160+96;w32(u,LINE+12,blk)
  st=HEAP[0];HEAP[0]+=8+64+512*20+16;u.mem_write(st,struct.pack('<II',0x44454242,0)+bytes(64))
- w32(u,blk+1600+64,st);u.store=st       # copy is 8-aligned: store* at +64
+ w32(u,blk+1760+64,st);u.store=st       # copy is 8-aligned: store* at +64
  # project name, path helpers, FatFs on a dict
  u.name=name
  stub(u,0x8122458,lambda q:q.mem_write(q.reg_read(UC_ARM_REG_R1),u.name.encode()+b'\0'))

@@ -31,7 +31,10 @@ struct clip_copy {uint32_t valid,track;int64_t in,out;};
 enum {CLIP_B_COPY,CLIP_B_CUT,CLIP_B_PASTE,CLIP_B_UNDO,CLIP_B_COUNT};
 /* The EDIT page's state follows its buttons in one arena block, whose
  * address is LOOP_LINE->ui_button (loop_params.h). */
-#define EDIT_BUTTONS 10u
+#define EDIT_BUTTONS 11u
 #define EDIT_BUTTON_BYTES 160u
-struct edit_state {uint32_t page;char play_title[32];struct clip_copy copy;struct clip_store *store;};
+/* zoom: timeline level (0 = the whole song, as stock); turn_*: knob
+ * acceleration (last event in ms, direction, speed in raw units per ms). */
+struct edit_state {uint32_t page;char play_title[32];struct clip_copy copy;struct clip_store *store;
+    uint32_t zoom,turn_last;int32_t turn_dir;float turn_rate;};
 #endif

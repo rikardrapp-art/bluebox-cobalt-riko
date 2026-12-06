@@ -1,11 +1,11 @@
 # Markers
 
 8 per projekt. Knapparna sitter på EDIT-sidans nedersta rad
-(`EDIT_PAGE.md`). Transportsidan arbetar i **hela takter**: Rikards maskiner
-går på bluebox MIDI-klocka, så uppspelning ska alltid hamna i takt.
+(`EDIT_PAGE.md`). Hoppen under uppspelning sker på taktgränsen: Rikards maskiner går på
+bluebox MIDI-klocka. Allt annat följer SNAP (sedan 2026-12-06 kväll).
 
-- **MARK** sätter en marker på närmaste hela takt vid uppspelningspositionen.
-  Står man på en marker (samma takt) tas den bort. Med 8 markers händer inget
+- **MARK** sätter en marker på närmaste SNAP-linje (minst ett slag) vid
+  uppspelningspositionen. Står man på en marker tas den bort. Med 8 markers händer inget
   förrän en tas bort.
 - **<** / **>**:
   - *Stilla:* markören flyttas direkt till föregående/nästa marker (< utan
@@ -14,14 +14,13 @@ går på bluebox MIDI-klocka, så uppspelning ska alltid hamna i takt.
     tryckte i, till måltakten **på samma ställe i takten**, så taktslag och
     klocka löper vidare. < går till markern före den aktuella takten (eller
     början), > till nästa marker.
-- IN/OUT-rattarna stegar hela takter (EDIT_PAGE.md).
+- IN/OUT-rattarna stegar i SNAP-steg (EDIT_PAGE.md).
 
 ## Lagring
 
 Projektets transportinställningar (typ 8, samma som Punch och Loop), två
 markers per inställning: bit 0–14 och 15–29 = slag+1 (0 = tom), upp till
-8191 takter. Slag sparas så att finare markers (edit-sidan) kan komma senare;
-transportsidan sätter bara hela takter.
+8191 takter. Slag sparas; MARK med SNAP finare än 1/4 avrundas till närmaste slag.
 
 | id | nyckel | markers |
 |---|---|---|

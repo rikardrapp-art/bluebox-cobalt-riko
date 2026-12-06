@@ -531,31 +531,37 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
 ## EDIT: range, loop and markers
 
 ```
-  PLAY FROM  |     IN         OUT
- [  9:1   ]  | [ 17:1  ]  [ 25:1  ]
- [ Enable ]  | [ PUNCH ]  [ LOOP  ]
- [   <    ] [   MARK   ] [   >    ]
+  PLAY FROM  |     IN    S     OUT          SNAP   |     IN    S     OUT
+ [  9:1   ]  | [ 17:1 ] [E] [ 25:1 ]      [ BAR ]  | [ 17:1 ] [E] [ 25:1 ]
+ [ Enable ]  | [ PUNCH ]    [ LOOP  ]     [UNDO][COPY][ CUT ][PASTE]
+ [   <    ] [   MARK   ] [   >    ]      [   <   ] [  MARK  ] [   >   ]
+        page 1                                   page 2 (A switches)
 ```
 
 - **IN / OUT** (the stock Punch In / Out) is one range: PUNCH records only
-  inside it, LOOP plays it over and over. The IN and OUT knobs move one whole
-  bar per step from where the point is. Everything on this page is on whole
-  bars, so gear on the bluebox MIDI clock stays in time.
+  inside it, LOOP plays it over and over, COPY and CUT use it.
+- **Tap a time** (PLAY FROM, IN or OUT) to set it to where the play position
+  is, on the SNAP grid (playing or stopped). No time entry box.
+- **SEL** (between IN and OUT) sets IN and OUT to the edges of the take you
+  hear at the play position on the selected track.
+- **Knobs**, both pages: **0** zooms the timeline (the whole song, then 64,
+  32, 16, 8, 4 bars, following the play position), **1** moves the cursor,
+  **2** / **3** move IN / OUT. Each step is one SNAP step from where the
+  point is; turn fast for bigger steps.
+- **SNAP** (page 2: Bar, 1/4, 1/8, 1/16, Off; tap to step) is the grid for
+  both pages. Off is exact (knobs step 1/64 note). Nothing is forced onto
+  bars: a loop that is not whole bars drifts against gear on MIDI clock.
 - **PUNCH** turns punch recording on or off (both stock punch enables).
 - **LOOP** loops between IN and OUT, with or without PUNCH. With both, a
   recording started before IN starts at IN, one started inside the loop
   waits for the next lap; one lap is recorded, then it plays on.
-- **MARK** puts a marker on the nearest bar where you are (playing or
-  stopped); on a marker, MARK removes it. Up to 8 per project, saved with it.
+- **MARK** puts a marker on the nearest SNAP line (at least a beat) where you
+  are; on a marker, MARK removes it. Up to 8 per project, saved with it.
 - **<** / **>** jump to the previous / next marker (< before the first one
   goes to the start). Stopped, the cursor moves at once. Playing, the jump
   happens at the next bar line and keeps the place in the bar, so the beat
   runs on; < goes to the marker before the bar you are in.
-- **A** on EDIT switches to page 2 and back. Page 2 has **SNAP** (Bar, 1/4,
-  1/8, 1/16, Off; tap it or turn knob 0) where PLAY FROM was, and the IN/OUT
-  knobs step by the snap there. LOOP and PUNCH always use whole bars: turning
-  one on, or going back to page 1 with one on, moves IN and OUT to the
-  nearest bar.
+- **A** on EDIT switches between page 1 and page 2.
 - Page 2 also has **COPY**, **CUT**, **PASTE** and **UNDO** for the selected
   track (choose it on the mixer; white lines on the timeline), stopped only:
   COPY remembers the track and IN–OUT, CUT removes IN–OUT (a gap), PASTE
