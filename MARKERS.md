@@ -61,7 +61,6 @@ Test i `tests/test_edit_page.py` (M4) och `tests/test_loop.py` (M7-hoppet).
 
 ## Ej byggt
 
-- Markers ritas inte på tidslinjen än (kräver spårning av tidslinjens skala).
 - Finare markers / snap (edit-sidan), MIDI-styrning.
 
 ## Teststeg på maskinen

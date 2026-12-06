@@ -216,6 +216,8 @@ add('EDIT view built with the page buttons',0x08134a98,branch(0x08134a98,0x08130
 add('EDIT layout in three rows',0x08130f20,branch(0x08130f20,0x08130e24),branch(0x08130f20,lpu['edit_page_layout']))
 add('EDIT button events pass the page buttons',0x0814b9fc,struct.pack('<I',0x0813041d),struct.pack('<I',lpu['edit_page_event']|1))
 add('EDIT knobs and refresh pass the page',0x0814ba00,struct.pack('<I',0x08130ed9),struct.pack('<I',lpu['edit_page_notify']|1))
+add('EDIT timeline draws markers, range and selected track',0x0814b950,struct.pack('<I',0x0812f721),struct.pack('<I',lpu['edit_timeline_draw']|1))
+add('EDIT timeline touch selects the track',0x0814b960,struct.pack('<I',0x0812f9a5),struct.pack('<I',lpu['edit_timeline_touch']|1))
 # Auto Disarm (DISARM.md): after the record stop on a transport stop, armed
 # tracks are disarmed when the User Settings row is On.
 disarm=(ROOT/'build'/'disarm4.bin').read_bytes()

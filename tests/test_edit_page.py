@@ -122,8 +122,27 @@ r_out=knob_run(s2,0x8130ed9,3,0,OUT);g_out=knob_run(fresh,L['edit_page_notify'],
 check(g_in==r_in and g_out==r_out,'no markers, from bar 1: IN and OUT knobs exactly as stock: '+str([p//BAR for p,_ in r_in]))
 u.mem_write(IN,struct.pack('<q',3*BAR));u.mem_write(EV,struct.pack('<H10xIh14x',50,0,800));call(u,L['edit_page_notify'],V,EV)
 check(struct.unpack('<q',u.mem_read(IN,8))[0]==3*BAR,'Play From knob leaves IN alone (stock path)')
+# timeline: touch on a row selects the track; the stock touch still moves the cursor
+TL=V+0x98
+check(struct.unpack('<II',patched[0x814b950-0x8040000:0x814b954-0x8040000]+patched[0x814b960-0x8040000:0x814b964-0x8040000])==(L['edit_timeline_draw']|1,L['edit_timeline_touch']|1) and struct.unpack('<I',stock[0x814b950-0x8040000:0x814b954-0x8040000])[0]==0x812f721,'timeline draw and touch go through the overlay')
+u.mem_write(TL+0x30d8,struct.pack('<i',12))   # the stock refresh sets the track count (no tracks here)
+tr=rect(u,TL);rows,rowh=struct.unpack('<ii',u.mem_read(TL+0x30d8,8));top=tr[1]+tr[3]-1
+SEL=APP+0x7398;u.mem_write(SEL,struct.pack('<H',0))
+check(rowh==4 and rows*(rowh+2)<=tr[3],'stock rows: %d px each, %d px apart (too thin to aim at; selection follows the stock selected track)'%(rowh,rowh+2))
+posted=[];stub(u,0x813a414,lambda q:posted.append(struct.unpack('<H10xi',q.mem_read(q.reg_read(UC_ARM_REG_R1),16))))
+PT=0x24014000
+def touch(x,y):u.mem_write(PT,struct.pack('<ii',x,y));call(u,L['edit_timeline_touch'],TL,PT)
+row=min(2,rows-1);y=top-(row+1)*(rowh+2)+rowh//2
+u.mem_write(TL+0x30d0,b'\0\0');touch(tr[0]+60,y)
+check(struct.unpack('<H',u.mem_read(SEL,2))[0]==row and u.mem_read(TL+0x30d0,2)==b'\1\1' and posted and posted[-1][0]==0x176,'touch on row %d: stock selected track %d (0x08121c90), timeline redrawn, stock cursor event 0x176 still sent'%(row,row+1))
+touch(tr[0]+60,top);check(struct.unpack('<H',u.mem_read(SEL,2))[0]==row,'touch above the rows keeps the selection')
+u.mem_write(TL+0x30d0,b'\0\0');u.mem_write(EV,struct.pack('<H30x',0x63));call(u,L['edit_page_notify'],V,EV)
+check(u.mem_read(TL+0x30d0,2)==b'\1\1','a track selected elsewhere (notification 0x63) redraws the timeline')
 # draw
-call(u,0x8120264,SET,MARK_IDS[0],(8+1)|((20+1)<<15))
+call(u,0x8120264,SET,MARK_IDS[0],(8+1)|((20+1)<<15));u.mem_write(IN,struct.pack('<qq',4*BAR,6*BAR));call(u,0x8120264,SET,0x17d,1)
+u.mem_write(TL+0x30c0,struct.pack('<qq',0,16*BAR));u.mem_write(TL+0x30d0,b'\1\1')
+for q in range(8):call(u,0x8120264,APP+0xc08+q*0x30,0x162,0)
+u.mem_write(TL+0x30e0,bytes([0,1,0,0,0,0,0,0,0,0,0,0]))
 FB=0xc0180000;CTX=0x24012000;SURF=CTX+0x100
 def fill(q):
  col=q.reg_read(UC_ARM_REG_R1);r=q.reg_read(UC_ARM_REG_R2)

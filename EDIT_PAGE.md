@@ -22,9 +22,8 @@ A är upptagen) kommer med sida 2. Flatten och Clean up hör till stockens B-sid
 
 Beslutat för sida 2 (inte byggt): **SNAP** (Bar, 1/4, 1/8, 1/16, Off) styr
 IN/OUT-rattarna där; slås LOOP eller PUNCH på med IN/OUT mitt i en takt
-avrundas de till närmaste takt. Edit gäller **ett valt spår**: ett tryck på
-en rad i tidslinjen flyttar markören (som stock) och väljer spåret (den röda
-rutan i stock är arm, inte val, så valet behöver en egen markering).
+avrundas de till närmaste takt. Edit gäller **stockens valda spår** (det
+man väljer på mixern), markerat i tidslinjen (`TIMELINE.md`).
 
 ## Sida 1
 

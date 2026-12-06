@@ -11,7 +11,8 @@
  * transport step reads it. Backup-SRAM line 0xee0 (free in stock and Cobalt:
  * Freeze controls end at 0xee0, the CPU meter starts at 0xf00). Written only
  * by the M4 (no D-cache); the M7 invalidates before reading.
- * ui_button: M4-only, the EDIT page buttons (edit_page_m4.c). */
+ * ui_button: M4-only, the EDIT page buttons (edit_page_m4.c); spare[1] the
+ * EDIT view (timeline_m4.h), M4-only too. */
 #define LOOP_BAR 3840          /* ticks per 4/4 bar, as the stock EDIT counts */
 /* jump_to / jump_from: a marker jump while playing (MARKERS.md). jump_to =
  * target bar + 1 (0: none), jump_from = the bar it was asked in; the M7 jumps

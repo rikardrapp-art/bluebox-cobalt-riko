@@ -551,6 +551,9 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   goes to the start). Stopped, the cursor moves at once. Playing, the jump
   happens at the next bar line and keeps the place in the bar, so the beat
   runs on; < goes to the marker before the bar you are in.
+- The timeline shows the markers (yellow), the IN–OUT range (cyan with
+  LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;
+  select it on the mixer). The red box left of a row is the stock arm marker.
 
 ## Scenes
 

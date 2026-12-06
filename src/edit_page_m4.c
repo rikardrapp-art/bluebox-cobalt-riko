@@ -31,6 +31,7 @@
 #include <stdint.h>
 #include "loop_params.h"
 #include "markers_m4.h"
+#include "timeline_m4.h"
 #define SESSION ((uint8_t *)0x300173d0u)
 #define DIRTY (SESSION[0x73a1])
 #define BUTTON_BYTES 160u
@@ -57,6 +58,7 @@ enum {B_LOOP,B_PUNCH,B_PREV,B_MARK,B_NEXT,B_COUNT};
 #define KNOB_MODEL    ((void (*)(uint8_t *,int))0x0813b695u)
 #define T_READ        ((void (*)(uint8_t *,struct transport *))0x08122419u)
 #define T_WRITE       ((void (*)(uint8_t *,struct transport *))0x08125441u)
+#define EDIT_VIEW ((uint8_t *)LOOP_LINE->spare[1])   /* set when built */
 #define COL_PLAY 0x3188u
 #define COL_IN   0x338cu
 #define COL_OUT  0x3590u
@@ -78,6 +80,7 @@ static void read_t(struct transport *t) {
 
 static void edit_show(void) {
     if(!button(0))return;
+    tl_redraw(EDIT_VIEW+TL_OFFSET);
     void *set=loop_transport_set();
     if(set)BUTTON_STATE(button(B_LOOP),MK_GET(set,LOOP_ID_ON)!=0);
     BUTTON_STATE(button(B_PUNCH),SESSION[0x7401] || SESSION[0x7402]);
@@ -102,6 +105,7 @@ void *edit_page_build(uint8_t *view) {
     LABEL_TEXT(view+COL_IN+G_TITLE,"IN");
     LABEL_TEXT(view+COL_OUT+G_TITLE,"OUT");
     LOOP_LINE->ui_button=(uint32_t)b;
+    LOOP_LINE->spare[1]=(uint32_t)view;
     return view;
 }
 
@@ -215,5 +219,6 @@ int edit_page_notify(uint8_t *view,const uint8_t *ev) {
     }
     int r=STOCK_NOTIFY(view,ev);
     if(type==107u || type==108u || type==212u)edit_show();
+    if(type==0x63u && button(0))tl_redraw(view+TL_OFFSET);   /* track selected */
     return r;
 }
