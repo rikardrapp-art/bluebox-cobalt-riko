@@ -206,15 +206,16 @@ for at in (0x080586c0,0x08058aa2):
     add('punch counts at start go through the loop',at,bytes.fromhex('c4f88431'),branch(at,lps['loop_start_shim']))
 for at in (0x0804fa24,0x0804fb7e,0x08055902,0x0805762e):
     add('recorder punch gate goes through the loop',at,branch(at,0x08058868),branch(at,lps['loop_gate']))
-# L2: LOOP column on EDIT (M4 payload loop4 after the M7 loop code).
-loopui=(ROOT/'build'/'loop4.bin').read_bytes()
-if len(loopui)>0x1000:raise ValueError('loop EDIT code cave too large')
-lpu={f[2]:int(f[0],16) for line in (ROOT/'build'/'loop4.symbols').read_text().splitlines() if len(f:=line.split())==3}
-add('M4 EDIT loop column code',0x0809a800,bytes(len(loopui)),loopui)
-add('EDIT view built with the loop column',0x08134a98,branch(0x08134a98,0x08130bbc),branch(0x08134a98,lpu['loop_edit_build']))
-add('EDIT layout with four columns',0x08130f20,branch(0x08130f20,0x08130e24),branch(0x08130f20,lpu['loop_edit_layout']))
-add('EDIT button events pass the loop column',0x0814b9fc,struct.pack('<I',0x0813041d),struct.pack('<I',lpu['loop_edit_event']|1))
-add('EDIT knobs and refresh pass the loop column',0x0814ba00,struct.pack('<I',0x08130ed9),struct.pack('<I',lpu['loop_edit_notify']|1))
+# EDIT page 1 (EDIT_PAGE.md, MARKERS.md): IN / OUT, PUNCH, LOOP, markers
+# (M4 payload edit4 after the M7 loop code).
+editui=(ROOT/'build'/'edit4.bin').read_bytes()
+if len(editui)>0x1000:raise ValueError('EDIT page code cave too large')
+lpu={f[2]:int(f[0],16) for line in (ROOT/'build'/'edit4.symbols').read_text().splitlines() if len(f:=line.split())==3}
+add('M4 EDIT page code',0x0809a800,bytes(len(editui)),editui)
+add('EDIT view built with the page buttons',0x08134a98,branch(0x08134a98,0x08130bbc),branch(0x08134a98,lpu['edit_page_build']))
+add('EDIT layout in three rows',0x08130f20,branch(0x08130f20,0x08130e24),branch(0x08130f20,lpu['edit_page_layout']))
+add('EDIT button events pass the page buttons',0x0814b9fc,struct.pack('<I',0x0813041d),struct.pack('<I',lpu['edit_page_event']|1))
+add('EDIT knobs and refresh pass the page',0x0814ba00,struct.pack('<I',0x08130ed9),struct.pack('<I',lpu['edit_page_notify']|1))
 # Auto Disarm (DISARM.md): after the record stop on a transport stop, armed
 # tracks are disarmed when the User Settings row is On.
 disarm=(ROOT/'build'/'disarm4.bin').read_bytes()
@@ -526,7 +527,7 @@ manifest['symbols']['synth7']=ss
 manifest['synth_experiment']=dict(tools='Cblt 1.3',engines=['Plaits Virtual Analog','Cobalt Cluster'],parameter_ids=list(range(0x1bf,0x1d5))+list(range(0x1d7,0x1de)),source_allocation=0xa20,hardware_tested=False)
 manifest['symbols']['cue7']=cues
 manifest['symbols']['loop7']=lps
-manifest['symbols']['loop4']=lpu
+manifest['symbols']['edit4']=lpu
 manifest['symbols']['disarm4']=dsy
 manifest['symbols']['cue4']=cue4
 manifest['symbols']['dj7']=djs

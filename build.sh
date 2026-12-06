@@ -79,9 +79,9 @@ done
 "$NM" build/loop7.elf > build/loop7.symbols
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
   -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
-  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 -T src/loop4.ld -o build/loop4.elf src/loop_edit_m4.c
-"$OBJCOPY" -O binary -j .cave build/loop4.elf build/loop4.bin
-"$NM" build/loop4.elf > build/loop4.symbols
+  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 -T src/edit4.ld -o build/edit4.elf src/edit_page_m4.c
+"$OBJCOPY" -O binary -j .cave build/edit4.elf build/edit4.bin
+"$NM" build/edit4.elf > build/edit4.symbols
 # Auto Disarm (DISARM.md): own M4 payload at 0x0809B800, after the loop button.
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
   -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \

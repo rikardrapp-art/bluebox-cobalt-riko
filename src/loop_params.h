@@ -11,7 +11,7 @@
  * transport step reads it. Backup-SRAM line 0xee0 (free in stock and Cobalt:
  * Freeze controls end at 0xee0, the CPU meter starts at 0xf00). Written only
  * by the M4 (no D-cache); the M7 invalidates before reading.
- * ui_button: M4-only, the EDIT LOOP button (loop_edit_m4.c). */
+ * ui_button: M4-only, the EDIT page buttons (edit_page_m4.c). */
 struct loop_line {uint32_t magic;uint32_t on;uint32_t seq;uint32_t ui_button;uint32_t spare[4];};
 #define LOOP_LINE ((volatile struct loop_line *)0x38800ee0u)
 #define LOOP_MAGIC 0x4c4f4f51u   /* "LOOQ": punch-point layout */

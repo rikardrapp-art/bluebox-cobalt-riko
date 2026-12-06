@@ -18,6 +18,7 @@ in each version, the [CHANGELOG](CHANGELOG.md).
 - [Meters](#meters)
 - [Out 2 clock](#out-2-clock)
 - [Overdub recording fix](#overdub-recording-fix)
+- [EDIT: range, loop and markers](#edit-range-loop-and-markers)
 - [Scenes](#scenes)
 - [MIDI](#midi)
 - [User Settings and the DEFAULT template](#user-settings-and-the-default-template)
@@ -526,6 +527,27 @@ that your module accepts its pulse level.
 Stock 1.5.2 can stop with an error while overdubbing long takes because the
 storage task falls behind. Cobalt converts recorded and played-back audio in
 word-sized bursts instead of byte by byte. The audio is bit-identical.
+
+## EDIT: range, loop and markers
+
+```
+  PLAY FROM  |     IN         OUT
+ [  9:1   ]  | [ 17:1  ]  [ 25:1  ]
+ [ Enable ]  | [ PUNCH ]  [ LOOP  ]
+ [   <    ] [   MARK   ] [   >    ]
+```
+
+- **IN / OUT** (the stock Punch In / Out) is one range: PUNCH records only
+  inside it, LOOP plays it over and over. The IN and OUT knobs stop at every
+  bar and at every marker.
+- **PUNCH** turns punch recording on or off (both stock punch enables).
+- **LOOP** loops between IN and OUT, with or without PUNCH. With both, a
+  recording started before IN starts at IN, one started inside the loop
+  waits for the next lap; one lap is recorded, then it plays on.
+- **MARK** puts a marker on the nearest beat where you are (playing or
+  stopped); on a marker, MARK removes it. Up to 8 per project, saved with it.
+- **<** / **>** jump to the previous / next marker (< before the first one
+  goes to the start).
 
 ## Scenes
 

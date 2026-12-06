@@ -21,12 +21,12 @@ Spårningen står i `EDIT_SPARNING.md`.
 
 ## Läge
 
-Byggt och emulatortestat (`tests/test_loop.py`, `tests/test_loop_edit.py`),
+Byggt och emulatortestat (`tests/test_loop.py`, `tests/test_edit_page.py`),
 ingen hårdvarutest. Filer:
 - `src/loop_params.h`: id, M4→M7-raden, uppslag av transportsetet.
 - `src/loop_m7.c` + `src/loop7.ld` (0x0809A000, 0x800 byte): hopp och punch.
 - `src/loop_m4.h` (i `pc_m4.c`): definition, standardvärde, synk till M7.
-- `src/loop_edit_m4.c` + `src/loop4.ld` (0x0809A800): LOOP-knappen.
+- LOOP-knappen: `src/edit_page_m4.c` (EDIT_PAGE.md).
 
 ## Parameter
 
@@ -79,25 +79,8 @@ Loopen lägger till (bara med Loop On och Punch på):
 
 ## EDIT (M4)
 
-```
- PLAY FROM    PUNCH IN     PUNCH OUT
- [  9:1   ]  [  17:1   ]  [  25:1   ]
- [        ]  [ Enable  ]  [ Enable  ]
- [ Enable ]  [         LOOP          ]
-```
-
-- Stockens tre kolumner behåller bredd och texter. PUNCH IN/OUT:s Enable
-  får övre halvan av sin plats; LOOP tar nedre halvan över båda.
-- LOOP lyser när Loop är på; ett tryck växlar och markerar projektet som
-  ändrat (`session+0x73a1`).
-- Vyn byggs av 0x08130bbc in i UI-roten (+0x126000, 0x4538 byte, ingen plats
-  kvar): knappen (160 byte, 0x08138154) allokeras en gång ur den permanenta
-  arenan (0x08103129) när vyn byggs (anropet vid 0x08134a98). Layouten
-  0x08130e24 (anrop vid 0x08130f20) och sedan delas Enable-platsen.
-- Vtabellen 0x0814b9cc: plats 12 (knappar) och 13 (uppdatering 107/108/212)
-  går via loop-knappen. Knapp-id 0x178.
-- Emulatortestet ritar vyn med stockens ritkod (`tests/loop-edit-preview.png`,
-  ignoreras av git). Rubrikerna (6 px-typsnittet) ritas inte av testriggen.
+LOOP-knappen sitter nu på EDIT-sidan (`EDIT_PAGE.md`): IN/OUT = Punch In/Out,
+PUNCH och LOOP under dem.
 
 ## Öppet
 

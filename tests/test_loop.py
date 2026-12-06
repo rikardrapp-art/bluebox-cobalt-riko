@@ -16,14 +16,14 @@ old=defs(stock);new=defs(patched)
 a=0xc0010000+LOOP_ON*28
 check(bytes(old.mem_read(a,28))==bytes(28),'parameter id 0x17d is unused in stock')
 check(struct.unpack('<HB',new.mem_read(a,3))==(LOOP_ON,5) and cs(new,u32(new,a+4))==b'Loop:' and cs(new,u32(new,a+24))==b'transloopen','definition 0x17d Loop: Off/On, project key transloopen')
-check(all(bytes(new.mem_read(0xc0010000+i*28,28))==bytes(28) for i in (0x17e,0x17f)),'no separate loop points: 0x17e/0x17f stay unused')
+check(all(struct.unpack('<HB',new.mem_read(0xc0010000+i*28,3))==(i,1) and cs(new,u32(new,0xc0010000+i*28+24))==k for i,k in zip((0x17e,0x17f,0x181,0x189),(b'transmark12',b'transmark34',b'transmark56',b'transmark78'))),'markers: four settings, two markers each (MARKERS.md)')
 del old,new
 def kind8(image):
  u=machine(image);stub(u,0x8103128,lambda u:u.reg_write(UC_ARM_REG_R0,0xc0010000));u.mem_write(0x24010000,b'\x08');call(u,0x81202b8,0x24020000,0x24010000)
  n=struct.unpack('<H',u.mem_read(0x2402000a,2))[0]
  return [struct.unpack('<H2xi',u.mem_read(0xc0010000+i*8,8)) for i in range(n)],struct.unpack('<H',u.mem_read(0x2402000c,2))[0]
 a,_=kind8(stock);b,cap=kind8(patched)
-check([i for i,_ in b[:-1]]==[i for i,_ in a] and b[-1]==(LOOP_ON,0) and len(b)<cap,'transport set: stock entries kept, then Loop Off')
+check([i for i,_ in b[:-5]]==[i for i,_ in a] and b[-5:]==[(LOOP_ON,0),(0x17e,0),(0x17f,0),(0x181,0),(0x189,0)] and len(b)<=cap,'transport set: stock entries kept, then Loop Off and no markers (%d of %d)'%(len(b),cap))
 # Native project save and load (XML objects stubbed as a storage boundary).
 u=machine();heap=[0xc0010000]
 def allocate(u):
