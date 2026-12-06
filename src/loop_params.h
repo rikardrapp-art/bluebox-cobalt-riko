@@ -17,7 +17,9 @@
  * the M7 transport step reads them. Backup-SRAM line 0xee0 (free in stock and
  * Cobalt: Freeze controls end at 0xee0, the CPU meter starts at 0xf00).
  * Written only by the M4 (no D-cache); the M7 invalidates before reading. */
-struct loop_line {uint32_t magic;uint32_t on;int32_t from_bar,to_bar;uint32_t seq;uint32_t pad[3];};
+/* ui_group/ui_mode/ui_knobs: M4-only state of the EDIT LOOP column (loop_edit_m4.c);
+ * the M7 never reads them. */
+struct loop_line {uint32_t magic;uint32_t on;int32_t from_bar,to_bar;uint32_t seq;uint32_t ui_group,ui_mode,ui_knobs;};
 #define LOOP_LINE ((volatile struct loop_line *)0x38800ee0u)
 #define LOOP_MAGIC 0x4c4f4f50u   /* "LOOP" */
 #ifdef __cplusplus
@@ -25,5 +27,16 @@ static_assert(sizeof(struct loop_line)==32,"loop line fills the 0xee0 line");
 #else
 _Static_assert(sizeof(struct loop_line)==32,"loop line fills the 0xee0 line");
 #endif
+/* M4: the transport set, one of the session's three sets at +0xe48 whose
+ * type method answers 8 (as the transport setter 0x08125440 finds it). */
+static inline void *loop_transport_set(void) {
+    uint8_t *set=(uint8_t *)0x300173d0u+0xe48;
+    for(unsigned k=0;k<3u;k++,set+=16) {
+        uint32_t vt=*(uint32_t *)set;
+        if(vt<0x08000000u || vt>=0x08200000u)return 0;
+        if((*(unsigned (**)(void *))vt)(set)==8u)return set;
+    }
+    return 0;
+}
 static inline int64_t loop_bar_ticks(int32_t bar){return (int64_t)(bar-1)*LOOP_TICKS_PER_BAR;}
 #endif

@@ -5,7 +5,6 @@
  * - loop_sync: from the main loop; copies the transport set's three values
  *   to the backup-SRAM line the M7 reads (loop_params.h) when they change. */
 #include "loop_params.h"
-#define LOOP_SESSION ((uint8_t *)0x300173d0u)
 typedef void (*loop_def_fn)(void *,unsigned,unsigned,const char *,int,int,const char *);
 typedef void (*loop_enum_fn)(void *,unsigned,const char *,const char *const *,unsigned,const char *);
 static void loop_defs(void *table) {
@@ -20,17 +19,6 @@ void loop_set_defaults(void *set,unsigned id,int value) {
     add(set,LOOP_ID_ON,0);
     add(set,LOOP_ID_FROM,LOOP_FROM_DEFAULT);
     add(set,LOOP_ID_TO,LOOP_TO_DEFAULT);
-}
-/* The transport set: one of the session's three sets at +0xe48 whose type
- * method answers 8 (as the transport setter 0x08125440 finds it). */
-static void *loop_transport_set(void) {
-    uint8_t *set=LOOP_SESSION+0xe48;
-    for(unsigned k=0;k<3u;k++,set+=16) {
-        uint32_t vt=*(uint32_t *)set;
-        if(vt<0x08000000u || vt>=0x08200000u)return 0;
-        if((*(unsigned (**)(void *))vt)(set)==8u)return set;
-    }
-    return 0;
 }
 static void loop_sync(void) {
     void *set=loop_transport_set();
