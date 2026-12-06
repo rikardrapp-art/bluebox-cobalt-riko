@@ -31,12 +31,14 @@
  * (int64 ticks) and the three enables; 0x08125440(session, &t) stores it,
  * sends it to the M7 and refreshes the page (stock: every column change).
  *
- * Page 2 (so far: the parts that work):
+ * Page 2:
  *
  *   SNAP       ┃      IN            OUT
  *   [ 1/16 ]   ┃  [ 17:1  ]     [ 25:1  ]
- *              ┃   (COPY, CUT, PASTE, UNDO when they are built)
+ *   [ UNDO ]   ┃  [COPY] [ CUT ] [PASTE]
  *   [  <   ]   [   MARK   ]     [   >   ]
+ *
+ * COPY, CUT, PASTE and UNDO act on the selected track (clip_m4.c, CLIP.md).
  *
  * SNAP (Bar, 1/4, 1/8, 1/16, Off; project setting 0x180) is the step of the
  * IN and OUT knobs here; tap it or turn knob 0/1. Off steps 1/64 note. LOOP
@@ -48,6 +50,8 @@
 #include "loop_params.h"
 #include "markers_m4.h"
 #include "timeline_m4.h"
+#include "clip_params.h"
+int clip_button(unsigned which,struct clip_copy *cb);   /* clip4, --defsym */
 #define SESSION ((uint8_t *)0x300173d0u)
 #define DIRTY (SESSION[0x73a1])
 #define BUTTON_BYTES 160u
@@ -58,9 +62,9 @@
 #define V_BUSY 0x4537u
 #define EV_BUTTON 2u
 #define EV_KNOB 50u
-enum {B_LOOP,B_PUNCH,B_PREV,B_MARK,B_NEXT,B_SNAP,B_COUNT};
+enum {B_LOOP,B_PUNCH,B_PREV,B_MARK,B_NEXT,B_SNAP,B_COPY,B_CUT,B_PASTE,B_UNDO,B_COUNT};
 /* after the buttons, in the same arena block */
-struct edit_state {uint32_t page;char play_title[32];};
+struct edit_state {uint32_t page;char play_title[32];struct clip_copy copy;};
 #define EV_FIRST 0x178u           /* the stock column buttons are 0x170..0x175 */
 #define STOCK_BUILD   ((void *(*)(uint8_t *))0x08130bbdu)
 #define STOCK_LAYOUT  ((void (*)(uint8_t *))0x08130e25u)
@@ -138,12 +142,12 @@ static void set_page(uint8_t *view,unsigned page) {
     if(page==2u) {
         unlink(view+COL_PLAY,pv);unlink(view+COL_PLAY,pe);
         unlink(view,button(B_PUNCH));unlink(view,button(B_LOOP));
-        link(view,button(B_SNAP));
+        for(unsigned i=B_SNAP;i<B_COUNT;i++)link(view,button(i));
         LABEL_TEXT(view+COL_PLAY+G_TITLE,"SNAP");
     } else {
         link(view+COL_PLAY,pe);link(view+COL_PLAY,pv);
         link(view,button(B_PUNCH));link(view,button(B_LOOP));
-        unlink(view,button(B_SNAP));
+        for(unsigned i=B_SNAP;i<B_COUNT;i++)unlink(view,button(i));
         LABEL_TEXT(view+COL_PLAY+G_TITLE,s->play_title);
         if(s->page==2u && (loop_is_on() || SESSION[0x7401] || SESSION[0x7402])) {
             struct transport t;
@@ -168,7 +172,7 @@ void edit_page_flip(void) {
 }
 
 void *edit_page_build(uint8_t *view) {
-    static const char *const text[B_COUNT]={"LOOP","PUNCH","<","MARK",">","BAR"};
+    static const char *const text[B_COUNT]={"LOOP","PUNCH","<","MARK",">","BAR","COPY","CUT","PASTE","UNDO"};
     LOOP_LINE->ui_button=0;
     LOOP_LINE->spare[0]=0;
     STOCK_BUILD(view);
@@ -191,7 +195,7 @@ void *edit_page_build(uint8_t *view) {
     const char *pt=(const char *)(view+COL_PLAY+G_TITLE+0x31);
     for(unsigned i=0;i<31u && pt[i];i++)s->play_title[i]=pt[i];
     s->page=1;
-    unlink(view,b+B_SNAP*BUTTON_BYTES);
+    for(unsigned i=B_SNAP;i<B_COUNT;i++)unlink(view,b+i*BUTTON_BYTES);
     LOOP_LINE->ui_button=(uint32_t)b;
     LOOP_LINE->spare[1]=(uint32_t)view;
     LOOP_LINE->spare[0]=(uint32_t)edit_page_flip;
@@ -224,6 +228,12 @@ void edit_page_layout(uint8_t *view) {
     r[0]=xi;r[1]=y3;r[2]=wi;r[3]=h;BUTTON_RECT(button(B_MARK),r);
     r[0]=xo;r[1]=y3;r[2]=wo;r[3]=h;BUTTON_RECT(button(B_NEXT),r);
     r[0]=xp;r[1]=y1;r[2]=wp;r[3]=h1;BUTTON_RECT(button(B_SNAP),r);
+    r[0]=xp;r[1]=y2;r[2]=wp;r[3]=h;BUTTON_RECT(button(B_UNDO),r);
+    int wr=xo+wo-xi,w3=(wr-2)/3;                 /* COPY CUT PASTE across IN and OUT */
+    r[1]=y2;r[3]=h;
+    r[0]=xi;r[2]=w3;BUTTON_RECT(button(B_COPY),r);
+    r[0]=xi+w3+1;BUTTON_RECT(button(B_CUT),r);
+    r[0]=xi+2*w3+2;r[2]=xo+wo-r[0];BUTTON_RECT(button(B_PASTE),r);
 }
 
 /* Stopped: the cursor moves now. Playing: the M7 jumps when the play
@@ -280,6 +290,9 @@ int edit_page_event(uint8_t *view,const uint8_t *ev) {
         T_WRITE(SESSION,&t);
         break;
     }
+    case B_COPY: case B_CUT: case B_PASTE: case B_UNDO:
+        clip_button(id-EV_FIRST-B_COPY,&state()->copy);
+        break;
     case B_SNAP: {
         void *set=loop_transport_set();
         if(set){MK_PUT(set,SNAP_ID,(int)((snap()+1u)%SNAP_COUNT));DIRTY=1;}

@@ -70,9 +70,11 @@ på EDIT, sida 29). Hittills finns det som fungerar:
 ```
  SNAP        ┃      IN            OUT
  [ 1/16 ]    ┃  [ 17:1  ]     [ 25:1  ]
-             ┃   (COPY, CUT, PASTE, UNDO när de är byggda)
+ [ UNDO ]    ┃  [COPY] [ CUT ] [PASTE]
  [  <   ]    [   MARK   ]     [   >   ]
 ```
+
+COPY, CUT, PASTE och UNDO: se `CLIP.md`. FADE kommer på B-sidan.
 
 - **SNAP**: Bar, 1/4, 1/8, 1/16, Off. Tryck på den eller vrid ratt 0/1.
   Sparas i projektet (`transsnap`, id 0x180). Off = steg om 1/64 not, utan rutnät.
@@ -89,5 +91,5 @@ efter knapparna i samma minnesblock. `pc_button_a` (pc_m4.c) anropar
 `edit_page_flip` via `LOOP_LINE->spare[0]` och visar sedan vyn igen
 (UI-händelse 0xce) så att den ritas om.
 
-Plats: edit4 använder nu 3916 av 4096 byte. Edit-funktionerna behöver ett
-eget område (tas från en Cobalt-funktion som kan tas bort).
+Plats: edit4 använder 4088 av 4096 byte (fullt); klippen ligger i eget
+område clip4 (0x0809E000, cue4-området krympt till 0x2000, inget borttaget).

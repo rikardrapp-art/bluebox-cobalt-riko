@@ -17,12 +17,20 @@ for core in 7 4; do
   "$OBJCOPY" -O binary -j .cave "build/cm$core.elf" "build/cm$core.bin"
   "$NM" "build/cm$core.elf" > "build/cm$core.symbols"
 done
+# Track edits (CLIP.md): own M4 payload at 0x0809E000, after the cue icons.
+"$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
+  -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
+  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 -T src/clip4.ld -o build/clip4.elf src/clip_m4.c
+"$OBJCOPY" -O binary -j .cave build/clip4.elf build/clip4.bin
+"$NM" build/clip4.elf > build/clip4.symbols
 # PC map experiment: separate M4 payload so Cobalt's cm4 layout is unchanged.
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
   -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
   -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
   -Wl,--defsym=sat_defs=0x$(awk '$3=="sat_defs"{print $1}' build/cm4.symbols) \
   -Wl,--defsym=cpu_present=0x$(awk '$3=="cpu_present"{print $1}' build/cm4.symbols) \
+  -Wl,--defsym=clip_defs=0x$(awk '$3=="clip_defs"{print $1}' build/clip4.symbols) \
+  -Wl,--defsym=clip_defaults=0x$(awk '$3=="clip_defaults"{print $1}' build/clip4.symbols) \
   -T src/pcm4.ld -o build/pcm4.elf src/pc_m4.c
 "$OBJCOPY" -O binary -j .cave build/pcm4.elf build/pcm4.bin
 "$NM" build/pcm4.elf > build/pcm4.symbols
@@ -79,7 +87,9 @@ done
 "$NM" build/loop7.elf > build/loop7.symbols
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
   -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
-  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 -T src/edit4.ld -o build/edit4.elf src/edit_page_m4.c
+  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 \
+  -Wl,--defsym=clip_button=0x$(awk '$3=="clip_button"{print $1}' build/clip4.symbols) \
+  -T src/edit4.ld -o build/edit4.elf src/edit_page_m4.c
 "$OBJCOPY" -O binary -j .cave build/edit4.elf build/edit4.bin
 "$NM" build/edit4.elf > build/edit4.symbols
 # Auto Disarm (DISARM.md): own M4 payload at 0x0809B800, after the loop button.

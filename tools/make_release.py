@@ -55,7 +55,7 @@ add('M7 compressor telemetry code',0x080a0000,bytes(len(gr_code)),gr_code)
 add('compressor process pointer',0x0806a24c,struct.pack('<I',0x08042649),struct.pack('<I',gr_symbols['gr_process']|1))
 # Cue icons on the track headers (M4): present and redraw chains run first.
 cue4code=(ROOT/'build'/'cue4.bin').read_bytes()
-if len(cue4code)>0x4000:raise ValueError('cue icon code cave too large')
+if len(cue4code)>0x2000:raise ValueError('cue icon code cave too large')
 cue4={f[2]:int(f[0],16) for line in (ROOT/'build'/'cue4.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M4 cue icon code',0x0809c000,bytes(len(cue4code)),cue4code)
 # DJ EQ (M4, PR 2 via combo): parameters, defaults, the DJ view; chained in front of Cobalt's,
@@ -218,6 +218,13 @@ add('EDIT button events pass the page buttons',0x0814b9fc,struct.pack('<I',0x081
 add('EDIT knobs and refresh pass the page',0x0814ba00,struct.pack('<I',0x08130ed9),struct.pack('<I',lpu['edit_page_notify']|1))
 add('EDIT timeline draws markers, range and selected track',0x0814b950,struct.pack('<I',0x0812f721),struct.pack('<I',lpu['edit_timeline_draw']|1))
 add('EDIT timeline touch selects the track',0x0814b960,struct.pack('<I',0x0812f9a5),struct.pack('<I',lpu['edit_timeline_touch']|1))
+# Track edits (CLIP.md): COPY / CUT / PASTE / UNDO as segments added before
+# the stock resolver builds a track's play list (M4 payload clip4).
+clipc=(ROOT/'build'/'clip4.bin').read_bytes()
+if len(clipc)>0x2000:raise ValueError('track edit code cave too large')
+clp={f[2]:int(f[0],16) for line in (ROOT/'build'/'clip4.symbols').read_text().splitlines() if len(f:=line.split())==3}
+add('M4 track edit code',0x0809e000,bytes(len(clipc)),clipc)
+add('track play list resolver goes through the edits',0x081241e4,branch(0x081241e4,0x0811fe7e),branch(0x081241e4,clp['clip_resolve_shim']))
 # Auto Disarm (DISARM.md): after the record stop on a transport stop, armed
 # tracks are disarmed when the User Settings row is On.
 disarm=(ROOT/'build'/'disarm4.bin').read_bytes()
@@ -531,6 +538,7 @@ manifest['symbols']['cue7']=cues
 manifest['symbols']['loop7']=lps
 manifest['symbols']['edit4']=lpu
 manifest['symbols']['disarm4']=dsy
+manifest['symbols']['clip4']=clp
 manifest['symbols']['cue4']=cue4
 manifest['symbols']['dj7']=djs
 manifest['symbols']['dj4']=dj4

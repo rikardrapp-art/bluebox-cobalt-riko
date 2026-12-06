@@ -556,6 +556,11 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   knobs step by the snap there. LOOP and PUNCH always use whole bars: turning
   one on, or going back to page 1 with one on, moves IN and OUT to the
   nearest bar.
+- Page 2 also has **COPY**, **CUT**, **PASTE** and **UNDO** for the selected
+  track (choose it on the mixer; white lines on the timeline), stopped only:
+  COPY remembers the track and IN–OUT, CUT silences IN–OUT, PASTE puts the
+  copy at the cursor on top of what is there, UNDO takes back the last edit.
+  The WAV files are not changed; up to 15 edits per project, saved with it.
 - The timeline shows the markers (small numbered yellow flags along the
   top, 1–8 from left to right), the IN–OUT range (cyan with
   LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;

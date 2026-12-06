@@ -141,9 +141,13 @@ check(u.mem_read(TL+0x30d0,2)==b'\1\1','a track selected elsewhere (notification
 # page 2 (A on EDIT): SNAP, IN / OUT on the snap grid; LOOP / PUNCH stay on bars
 check(u32(u,LINE+24)==L['edit_page_flip']|1 and base+5*160 not in children(u,V),'A hook left for pc_m4 (LOOP_LINE spare[0]); SNAP hidden on page 1')
 SN=base+5*160;play_val=rect(u,V+COL[0]+0xc4)
-def page():return u32(u,base+6*160)
+def page():return u32(u,base+10*160)
+E=[base+i*160 for i in range(6,10)]   # COPY CUT PASTE UNDO
 call(u,L['edit_page_flip'])
 kp=children(u,V);kc=children(u,V+COL[0])
+check(all(e in kp for e in E) and [txt(u,e+0x34) for e in E]==['COPY','CUT','PASTE','UNDO'] and [u32(u,e+0x14) for e in E]==[0x17e,0x17f,0x180,0x181],'page 2: COPY CUT PASTE UNDO (events 0x17e..0x181)')
+re=[rect(u,e) for e in E];pv=rect(u,V+COL[1]+0xc4);ov=rect(u,V+COL[2]+0xc4)
+check(re[3][0]==play_val[0] and re[3][2]==play_val[2] and re[0][0]==pv[0] and re[2][0]+re[2][2]==ov[0]+ov[2] and re[0][1]==re[1][1]==re[2][1]==re[3][1] and min(r[2] for r in re[:3])>=60 and all(r[3]>=40 for r in re),'UNDO under SNAP; COPY CUT PASTE across IN and OUT, each at least 60 px (13 mm) wide: '+str(re))
 check(page()==2 and SN in kp and B[0] not in kp and B[1] not in kp and V+COL[0]+0xc4 not in kc and V+COL[0]+0x164 not in kc and lab(u,COL[0])==b'SNAP' and rect(u,SN)==play_val and all(b in kp for b in B[2:]),'page 2: SNAP where PLAY FROM was; PLAY FROM, PUNCH and LOOP hidden; IN, OUT and < MARK > stay')
 names=[]
 for i in range(5):names.append(txt(u,SN+0x34));button(0x17d)
@@ -166,6 +170,7 @@ check(page()==2,'A on another page (MAIN) leaves EDIT alone')
 u.mem_write(APP+0x739a,bytes([29]));call(u,M['symbols']['pcm4']['pc_button_a'],APP,0)
 check(page()==1 and ui[-1]==0xce,'A on EDIT (page 29): pc_button_a flips the page and shows the view again (UI event 0xce)')
 kp=children(u,V)
+check(not any(e in kp for e in E),'page 1: no edit buttons')
 check(page()==1 and SN not in kp and B[0] in kp and B[1] in kp and V+COL[0]+0xc4 in children(u,V+COL[0]) and lab(u,COL[0])==lab(s,COL[0]),'A again: page 1 as before')
 check(struct.unpack('<qq',u.mem_read(IN,16))==(3*BAR,6*BAR),'back on page 1 with LOOP on: IN / OUT on the nearest bars')
 call(u,0x8120264,SET,0x17d,0);u.mem_write(IN,struct.pack('<qq',3*BAR+BEAT,3*BAR+2*BEAT));u.mem_write(APP+0x7401,b'\0\0')
