@@ -26,6 +26,19 @@ All inside functions Cobalt already owns:
 
 M4: `pc_m4.c` (definitions, Duck pages as edit-page cells 0x1d / 0x1e, A on FX pages 14..17), `sat_m4.h` (FX1 / FX2 defaults), `delay_m4.h` (duck ids kept off the FX knob panels).
 
+## Idle cost
+
+- `duck_flags()` is one halfword load from the backup-SRAM link, without a
+  magic check. Each flag only gates a call that validates the link and the
+  bank itself (`duck_peak`, `duck_fx1`), so stale bits after a cold boot cost
+  at most a scan, never wrong audio; `duck_allocate` clears them.
+- The gate node reads the key bit at an offset (0xa68) from the gate-bank
+  pointer it already holds (`ng_duck_key`), after the Gate/metering tests:
+  four instructions per track and block when the Gate is off.
+- `test_insert_shared` (real stereo, CLIP 35 %): 3429 instructions against a
+  limit of 3430 (I4 3331 × 1.03). Little headroom: any new work in
+  `gate_process` must be paid for elsewhere.
+
 ## Memory
 
 - Backup SRAM line 0xe60..0xe7f (M7 only): link + a copy of the twelve settings, so a cleared SDRAM block is set up again.

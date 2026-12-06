@@ -54,7 +54,7 @@ static __attribute__((noinline,unused)) void duck_fill(struct duck_bank *b,int k
 void duck_allocate(void) {
     volatile struct duck_link *k=DUCK_LINK;
     int kept=k->magic==DUCK_LINK_MAGIC;
-    k->magic=0;k->bank=0;
+    k->magic=0;k->bank=0;k->flags=0;
     uint32_t cursor=*(volatile uint32_t *)0x24000004u;
     uint32_t limit=*(volatile uint32_t *)0x24000000u;
     if(cursor>=0xc0000000u && cursor<=limit && limit<=0xc3400000u && DUCK_ALLOC<=limit-cursor) {

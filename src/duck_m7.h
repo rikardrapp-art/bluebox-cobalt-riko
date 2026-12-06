@@ -49,10 +49,14 @@ static inline struct duck_bank *duck_bank(void) {
 }
 /* Settings are kept as int16: Thresh in centi-dB (-6000..0). */
 static inline int16_t duck_keep_value(unsigned which,int32_t v){return (int16_t)(which==1?v/10:v);}
-static inline uint32_t duck_flags(void){volatile struct duck_link *k=DUCK_LINK;return k->magic==DUCK_LINK_MAGIC?k->flags:0u;}
+/* One load, no magic check: every flag only gates a call that validates the
+ * link and the bank itself (duck_peak, duck_fx1), so stale backup-SRAM bits
+ * cost at most a scan, never wrong audio. duck_allocate clears them at boot. */
+static inline uint32_t duck_flags(void){return ((const struct duck_link *)0x38800e60u)->flags;}
+/* Is track ch a key? Re-read where needed, so callers keep nothing live. */
+static inline int duck_is_key(unsigned ch){return (int)(duck_flags()>>ch&1u);}
 static inline int32_t duck_kept_value(unsigned which,int16_t v){return which==1?(int32_t)v*10:(int32_t)v;}
 struct duck_bus {uint32_t cap,frames;float *l,*r;uint8_t silent,stereo;};
-/* Track key, from the gate node. */
 /* Track key, from the gate node (only for a track in duck_flags()). */
 static inline void duck_peak(unsigned ch,float peak) {
     struct duck_bank *b=duck_bank();

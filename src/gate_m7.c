@@ -22,6 +22,15 @@ static struct gate_bank *ng_bank(void) {
     }
     return NG_BANK;
 }
+/* Is track ch an FX duck key (duck_m7.h)? The duck link shares the gate's
+ * backup-SRAM page, so its flags are read at an offset from the bank pointer
+ * the node already holds: one halfword load, no literal (instruction budget,
+ * test_insert_shared). Same value as duck_is_key(ch). */
+#define NG_DUCK_FLAGS ((uint32_t)DUCK_LINK+__builtin_offsetof(struct duck_link,flags)-(uint32_t)NG_BANK)
+_Static_assert(NG_DUCK_FLAGS<4096u,"duck flags within an immediate offset of the gate bank");
+static inline int ng_duck_key(const struct gate_bank *b,unsigned ch) {
+    return (int)(*(const uint16_t *)((const uint8_t *)b+NG_DUCK_FLAGS)>>ch&1u);
+}
 void *gate_construct(uint8_t *obj,unsigned bands) {
     void *result=((void *(*)(void *,unsigned))0x08042e61u)(obj,bands);
     struct gate_bank *b=ng_bank();b->meter_ctx=0;
@@ -43,7 +52,8 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
                 ng_event(&ng_bank()->track[ev.target],ev.value);
         return ng_native(obj,ctx);
     }
-    struct noise_gate *g=&ng_bank()->track[ch];if(g->owner!=obj)ng_reset(g,obj);
+    struct gate_bank *bank=ng_bank();
+    struct noise_gate *g=&bank->track[ch];if(g->owner!=obj)ng_reset(g,obj);
     struct insert_drive *insert=(struct insert_drive *)(obj+INS_STATE_OFFSET);
     if(*(uint32_t *)(obj+INS_CHANNEL_OFFSET)!=ch) {
         ins_reset(insert);*(uint32_t *)(obj+INS_CHANNEL_OFFSET)=ch;
@@ -62,9 +72,8 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
     int metering=mix && *(uint16_t *)(mix+0xe6c)==NG_ID;
     int active=g->threshold!=NG_OFF || g->gain!=1.f;
     /* An FX duck keyed by this track (duck_m7.h) uses the same scan. */
-    int key=(int)(duck_flags()>>ch&1u);
     float diag_left=0.f,diag_right=0.f;
-    if(active || metering || key) {
+    if(active || metering || ng_duck_key(bank,ch)) {
         unsigned port=(*(unsigned (**)(void *))(*(uint32_t *)obj+0x54))(obj);
         struct ng_bus *bus=((struct ng_bus *(*)(void *,unsigned))0x0805331du)(ctx,port);
         unsigned n=((unsigned (*)(void *))0x0804cd41u)(bus);if(n>32)n=32;
@@ -74,7 +83,7 @@ unsigned gate_process(uint8_t *obj,void *ctx) {
             right=bus->stereo && bus->r?ng_scan(bus->r,n):left;
         }
         if(metering){NG_BANK->input_peak[ch][0]=left;NG_BANK->input_peak[ch][1]=right;}
-        if(key)duck_peak(ch,left>right?left:right);
+        if(ng_duck_key(bank,ch))duck_peak(ch,left>right?left:right);
         diag_left=left;diag_right=right;
         if(active) {
             if(bus->silent || !bus->n)ng_process_peak(g,0,0,n,0.f);
