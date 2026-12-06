@@ -7,8 +7,6 @@
  *   request once it is done. */
 #include "loop_params.h"
 #include "markers_params.h"
-void clip_defs(void *table);                 /* track edits (clip4, CLIP.md) */
-void clip_defaults(void *set);
 typedef void (*loop_enum_fn)(void *,unsigned,const char *,const char *const *,unsigned,const char *);
 static void loop_defs(void *table) {
     static const char *const off_on[2]={"Off","On"};
@@ -19,7 +17,6 @@ static void loop_defs(void *table) {
         ((def_fn)0x08134c8du)(table,markers_ids[k],1,"Markers:",0,0x3fffffff,markers_keys[k]);
     static const char *const snap[SNAP_COUNT]={"Bar","1/4","1/8","1/16","Off"};
     ((loop_enum_fn)0x08134c39u)(table,SNAP_ID,"Snap:",snap,SNAP_COUNT,"transsnap");
-    clip_defs(table);
 }
 void loop_set_defaults(void *set,unsigned id,int value) {
     void (*add)(void *,unsigned,int)=(void (*)(void *,unsigned,int))0x0812028fu;
@@ -27,7 +24,6 @@ void loop_set_defaults(void *set,unsigned id,int value) {
     add(set,LOOP_ID_ON,0);
     for(unsigned k=0;k<MARKERS_MAX/2u;k++)add(set,markers_ids[k],0); /* no markers */
     add(set,SNAP_ID,0);                                              /* Bar */
-    clip_defaults(set);                                              /* no edits */
 }
 static void loop_sync(void) {
     void *set=loop_transport_set();

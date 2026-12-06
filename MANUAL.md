@@ -558,9 +558,13 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   nearest bar.
 - Page 2 also has **COPY**, **CUT**, **PASTE** and **UNDO** for the selected
   track (choose it on the mixer; white lines on the timeline), stopped only:
-  COPY remembers the track and IN–OUT, CUT silences IN–OUT, PASTE puts the
-  copy at the cursor on top of what is there, UNDO takes back the last edit.
-  The WAV files are not changed; up to 15 edits per project, saved with it.
+  COPY remembers the track and IN–OUT, CUT removes IN–OUT (a gap), PASTE
+  puts what the copied part plays (earlier pastes included) at the cursor on
+  top of what is there, UNDO takes back the last edit. Takes recorded later
+  play on top of earlier edits. The WAV files are not changed: up to 512
+  edits per project, kept in `edits.bin` in the project folder, saved at
+  every edit. Edit points crossfade over about 5 ms (stock playback), so
+  they do not click. The timeline shows edited tracks as they play.
 - The timeline shows the markers (small numbered yellow flags along the
   top, 1–8 from left to right), the IN–OUT range (cyan with
   LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;

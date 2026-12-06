@@ -209,7 +209,7 @@ for at in (0x0804fa24,0x0804fb7e,0x08055902,0x0805762e):
 # EDIT page 1 (EDIT_PAGE.md, MARKERS.md): IN / OUT, PUNCH, LOOP, markers
 # (M4 payload edit4 after the M7 loop code).
 editui=(ROOT/'build'/'edit4.bin').read_bytes()
-if len(editui)>0x1000:raise ValueError('EDIT page code cave too large')
+if len(editui)>0x1400:raise ValueError('EDIT page code cave too large')
 lpu={f[2]:int(f[0],16) for line in (ROOT/'build'/'edit4.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M4 EDIT page code',0x0809a800,bytes(len(editui)),editui)
 add('EDIT view built with the page buttons',0x08134a98,branch(0x08134a98,0x08130bbc),branch(0x08134a98,lpu['edit_page_build']))
@@ -217,6 +217,8 @@ add('EDIT layout in three rows',0x08130f20,branch(0x08130f20,0x08130e24),branch(
 add('EDIT button events pass the page buttons',0x0814b9fc,struct.pack('<I',0x0813041d),struct.pack('<I',lpu['edit_page_event']|1))
 add('EDIT knobs and refresh pass the page',0x0814ba00,struct.pack('<I',0x08130ed9),struct.pack('<I',lpu['edit_page_notify']|1))
 add('EDIT timeline draws markers, range and selected track',0x0814b950,struct.pack('<I',0x0812f721),struct.pack('<I',lpu['edit_timeline_draw']|1))
+add('EDIT timeline: edited tracks skip the clip box per take',0x081306be,branch(0x081306be,0x0812fe42),branch(0x081306be,lpu['edit_timeline_clip']))
+add('EDIT timeline: edited tracks show what they play',0x08130764,branch(0x08130764,0x0812fcf4),branch(0x08130764,lpu['edit_timeline_range']))
 add('EDIT timeline touch selects the track',0x0814b960,struct.pack('<I',0x0812f9a5),struct.pack('<I',lpu['edit_timeline_touch']|1))
 # Track edits (CLIP.md): COPY / CUT / PASTE / UNDO as segments added before
 # the stock resolver builds a track's play list (M4 payload clip4).
@@ -228,9 +230,9 @@ add('track play list resolver goes through the edits',0x081241e4,branch(0x081241
 # Auto Disarm (DISARM.md): after the record stop on a transport stop, armed
 # tracks are disarmed when the User Settings row is On.
 disarm=(ROOT/'build'/'disarm4.bin').read_bytes()
-if len(disarm)>0x800:raise ValueError('Auto Disarm code cave too large')
+if len(disarm)>0x400:raise ValueError('Auto Disarm code cave too large')
 dsy={f[2]:int(f[0],16) for line in (ROOT/'build'/'disarm4.symbols').read_text().splitlines() if len(f:=line.split())==3}
-add('M4 Auto Disarm code',0x0809b800,bytes(len(disarm)),disarm)
+add('M4 Auto Disarm code',0x0809bc00,bytes(len(disarm)),disarm)
 add('record stop on transport stop goes through Auto Disarm',0x08126188,branch(0x08126188,0x08125fe8),branch(0x08126188,dsy['disarm_rec_stop']))
 add('output node phones auto process pointer',0x0806aa00,struct.pack('<I',0x0804e21d),struct.pack('<I',cues['cue_out_process']|1))
 add('mixer node process pointer records the mixer',0x0806af38,struct.pack('<I',0x0804fbad),struct.pack('<I',cues['cue_mixer_process']|1))

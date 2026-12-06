@@ -12,6 +12,7 @@
 #include "shared.h"
 #include "duck_params.h"
 #include "loop_m4.h"   /* transport loop (LOOP.md) */
+void clip_project_saved(void);     /* clip4 (CLIP.md), --defsym */
 #include "disarm_params.h" /* Auto Disarm (DISARM.md) */
 typedef int (*get_fn)(void *,unsigned);
 #define fw_get ((get_fn)0x08120235u)
@@ -801,6 +802,7 @@ void pc_project_save(void *session) {
         }
     }
     ((void (*)(void *))0x081224d5u)(session);
+    clip_project_saved();          /* track edits follow a Save As (CLIP.md) */
 }
 /* Quick save: hold A for 2 s on MAIN (page 8). A's button entry is the one
  * whose press id is 0x0c in the debounced button table 0x30009d80 (13

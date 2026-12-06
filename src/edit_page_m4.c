@@ -63,8 +63,8 @@ int clip_button(unsigned which,struct clip_copy *cb);   /* clip4, --defsym */
 #define EV_BUTTON 2u
 #define EV_KNOB 50u
 enum {B_LOOP,B_PUNCH,B_PREV,B_MARK,B_NEXT,B_SNAP,B_COPY,B_CUT,B_PASTE,B_UNDO,B_COUNT};
-/* after the buttons, in the same arena block */
-struct edit_state {uint32_t page;char play_title[32];struct clip_copy copy;};
+/* struct edit_state (clip_params.h) follows the buttons in the same block */
+_Static_assert(B_COUNT==EDIT_BUTTONS && BUTTON_BYTES==EDIT_BUTTON_BYTES,"clip4 finds the edit list after the buttons");
 #define EV_FIRST 0x178u           /* the stock column buttons are 0x170..0x175 */
 #define STOCK_BUILD   ((void *(*)(uint8_t *))0x08130bbdu)
 #define STOCK_LAYOUT  ((void (*)(uint8_t *))0x08130e25u)
@@ -94,6 +94,32 @@ static uint8_t *button(unsigned i) {
 static struct edit_state *state(void) {
     uint8_t *b=button(0);
     return b ? (struct edit_state *)(b+B_COUNT*BUTTON_BYTES) : 0;
+}
+/* The timeline shows what an edited track plays (CLIP.md): stock adds one
+ * clip box per take (0x0812fe42(timeline, row, &start, &end) from the EDIT
+ * refresh 0x081305cc, row = track); for an edited track those calls are
+ * skipped and its pieces are added before the refresh sets the range. */
+#define EDIT_REFRESH ((void (*)(uint8_t *))0x081305cdu)
+#define TL_ADD_CLIP  ((void (*)(uint8_t *,int,const int64_t *,const int64_t *))0x0812fe43u)
+#define TL_SET_RANGE ((void (*)(uint8_t *,const int64_t *,const int64_t *))0x0812fcf5u)
+static const struct clip_store *edits(void) {
+    struct edit_state *s=state();
+    const struct clip_store *c=s ? s->store : 0;
+    return c && c->magic==CLIP_MAGIC ? c : 0;
+}
+void edit_timeline_clip(uint8_t *tl,int row,const int64_t *start,const int64_t *end) {
+    const struct clip_store *c=edits();
+    if(c && (unsigned)row<CLIP_TRACKS && c->view_n[row]!=CLIP_STOCK)return;
+    TL_ADD_CLIP(tl,row,start,end);
+}
+void edit_timeline_range(uint8_t *tl,const int64_t *start,const int64_t *span) {
+    const struct clip_store *c=edits();
+    for(unsigned t=0;c && t<CLIP_TRACKS;t++)
+        for(unsigned i=0;c->view_n[t]!=CLIP_STOCK && i<c->view_n[t];i++) {
+            int64_t a=c->view[t][i].start,b=c->view[t][i].end;
+            TL_ADD_CLIP(tl,(int)t,&a,&b);
+        }
+    TL_SET_RANGE(tl,start,span);
 }
 static void unlink(uint8_t *group,uint8_t *child) {
     for(uint8_t **p=(uint8_t **)(group+28);*p;p=(uint8_t **)(*p+36))
@@ -192,6 +218,12 @@ void *edit_page_build(uint8_t *view) {
     LABEL_TEXT(view+COL_IN+G_TITLE,"IN");
     LABEL_TEXT(view+COL_OUT+G_TITLE,"OUT");
     struct edit_state *s=(struct edit_state *)(b+B_COUNT*BUTTON_BYTES);
+    struct clip_store *cs=(struct clip_store *)ALLOC(sizeof(struct clip_store),1);   /* SDRAM */
+    if(cs) {
+        cs->magic=CLIP_MAGIC;cs->n=0;cs->project[0]=0;
+        for(unsigned t=0;t<CLIP_TRACKS;t++)cs->view_n[t]=CLIP_STOCK;
+        s->store=cs;
+    }
     const char *pt=(const char *)(view+COL_PLAY+G_TITLE+0x31);
     for(unsigned i=0;i<31u && pt[i];i++)s->play_title[i]=pt[i];
     s->page=1;
@@ -291,7 +323,7 @@ int edit_page_event(uint8_t *view,const uint8_t *ev) {
         break;
     }
     case B_COPY: case B_CUT: case B_PASTE: case B_UNDO:
-        clip_button(id-EV_FIRST-B_COPY,&state()->copy);
+        if(clip_button(id-EV_FIRST-B_COPY,&state()->copy))EDIT_REFRESH(view);
         break;
     case B_SNAP: {
         void *set=loop_transport_set();

@@ -23,7 +23,7 @@ def kind8(image):
  n=struct.unpack('<H',u.mem_read(0x2402000a,2))[0]
  return [struct.unpack('<H2xi',u.mem_read(0xc0010000+i*8,8)) for i in range(n)],struct.unpack('<H',u.mem_read(0x2402000c,2))[0]
 a,_=kind8(stock);b,cap=kind8(patched)
-check([i for i,_ in b[:-51]]==[i for i,_ in a] and b[-51:]==[(LOOP_ON,0),(0x17e,0),(0x17f,0),(0x181,0),(0x189,0),(0x180,0)]+[(0x86+i,0) for i in range(45)] and len(b)<=cap,'transport set: stock entries kept, then Loop Off, no markers, Snap Bar and no track edits (%d of %d)'%(len(b),cap))
+check([i for i,_ in b[:-6]]==[i for i,_ in a] and b[-6:]==[(LOOP_ON,0),(0x17e,0),(0x17f,0),(0x181,0),(0x189,0),(0x180,0)] and len(b)<=cap,'transport set: stock entries kept, then Loop Off, no markers and Snap Bar (%d of %d)'%(len(b),cap))
 # Native project save and load (XML objects stubbed as a storage boundary).
 u=machine();heap=[0xc0010000]
 def allocate(u):
