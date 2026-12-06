@@ -39,6 +39,20 @@ M4: `pc_m4.c` (definitions, Duck pages as edit-page cells 0x1d / 0x1e, A on FX p
   limit of 3430 (I4 3331 × 1.03). Little headroom: any new work in
   `gate_process` must be paid for elsewhere.
 
+## Cost against the stock track duck (tools/duck_cost.py)
+
+Executed instructions per 32-frame block under Unicorn, same settings
+(Track 1 key, Depth 80 % = -14 dB dip in both):
+
+| | Cobalt duck | stock duck node (0x0804dc80) |
+|---|---|---|
+| Off / Bypass | 5 + 4 per track in the gate node | 53 per node |
+| Active, Track key, Gate off on the key | 569 + 482 (gate scan) = 1051 | 914 |
+
+A block is ~320k cycles at 480 MHz, so either is about 0.3 % CPU per FX;
+the difference is ~0.04 %. Stock is a little cheaper while ducking (it scans
+the key itself), Cobalt while idle. Clock and MIDI sources not measured.
+
 ## Memory
 
 - Backup SRAM line 0xe60..0xe7f (M7 only): link + a copy of the twelve settings, so a cleared SDRAM block is set up again.
