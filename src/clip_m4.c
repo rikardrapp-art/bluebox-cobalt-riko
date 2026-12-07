@@ -85,6 +85,7 @@ __attribute__((naked)) void clip_take_defaults_shim(void) {
 static const char *file_of(unsigned i) {return *(const char *const *)(ASSET(i)+16u);}
 static int used(unsigned i) {const char *n=file_of(i);return n && n[0];}
 static int same_file(unsigned a,unsigned b) {return used(a) && used(b) && same(file_of(a),file_of(b));}
+static int pointer(unsigned i);
 static int32_t loop_of(unsigned i) {return (int32_t)((uint32_t)GET(ASSET(i),CLIP_ID_LOOP)&CLIP_LOOP_LEN);}
 /* A take of track t that can play: a file, Play on, ended. */
 static int take(unsigned i,unsigned t,int32_t *start,int32_t *end) {
@@ -226,6 +227,21 @@ static unsigned make(struct clip_store *s,const char *name,unsigned t,int32_t ta
     s->touched|=1u<<t;
     return i;
 }
+static int pointer(unsigned i) {return i<ASSETS && used(i) && (GET(ASSET(i),CLIP_ID_LOOP)&(int32_t)CLIP_POINTER);}
+/* An edit never changes a recorded take: it goes inactive (Play off) and a
+ * clip with all of it takes its place, which the edit then changes. Turning
+ * the take on again brings back what the edit took out. Returns the clip;
+ * CLIP_NONE if none could be made. */
+static unsigned to_clip(struct clip_store *s,unsigned i) {
+    if(pointer(i))return i;
+    if(!remember(s,i,0))return CLIP_NONE;
+    uint8_t *a=ASSET(i);
+    const char *name=s->names[s->undo[s->undo_n-1u].name];
+    unsigned j=make(s,name,(unsigned)GET(a,A_TRACK),GET(a,A_TAKE),GET(a,A_START),GET(a,A_END),
+                    GET(a,CLIP_ID_OFS),loop_of(i));
+    if(j!=CLIP_NONE)PUT(a,A_PLAY,0);
+    return j;
+}
 /* Where take i plays its file at position p (inside the take). */
 static int32_t file_at(unsigned i,int32_t p) {
     int32_t s=GET(ASSET(i),A_START),len=loop_of(i);
@@ -287,13 +303,24 @@ static int copy(struct clip_store *s,unsigned t,int32_t a,int32_t b) {
     }
     return 1;
 }
-/* CUT: takes of track t lose a..b; a take across it splits in two, a take
- * inside goes. A part after b keeps its place in the file (and its laps:
+/* CUT: takes of track t lose a..b; a recorded take goes inactive and its
+ * clip is cut (to_clip). A clip across it splits in two, a clip inside goes. A part after b keeps its place in the file (and its laps:
  * a part lap first, then the rest looping). */
 static void cut(struct clip_store *s,unsigned t,int32_t a,int32_t b) {
     for(unsigned i=0;i<ASSETS;i++) {
         int32_t st,e;
         if(!take(i,t,&st,&e) || e<=a || st>=b)continue;
+        if(!pointer(i)) {
+            if(st>=a && e<=b) {                      /* all of it: the take goes inactive */
+                if(!remember(s,i,0))return;
+                PUT(ASSET(i),A_PLAY,0);
+                continue;
+            }
+            unsigned j=to_clip(s,i);                 /* the clip made from it comes later */
+            if(j==CLIP_NONE)return;
+            if(j>i)continue;
+            i=j;                                     /* in a lower slot: cut it now */
+        }
         if(!remember(s,i,0))return;
         int32_t ofs=GET(ASSET(i),CLIP_ID_OFS),len=loop_of(i),flag=GET(ASSET(i),CLIP_ID_LOOP)&(int32_t)CLIP_POINTER;
         int32_t no=GET(ASSET(i),A_TAKE);
@@ -399,7 +426,6 @@ int clip_button(unsigned which,struct clip_copy *unused) {
 #define B_COLOR    ((void (*)(uint8_t *,int,int))0x0813f951u)
 #define B_ROW_TAKE 20
 #define B_CLIP     23
-static int pointer(unsigned i) {return i<ASSETS && used(i) && (GET(ASSET(i),CLIP_ID_LOOP)&(int32_t)CLIP_POINTER);}
 /* The track's takes (indices at +32, count at +0x220), stock order first,
  * then grouped by file and sorted by start. */
 void b_takes(uint8_t *session,const uint16_t *track,uint8_t *out) {
@@ -538,11 +564,19 @@ int b_notify(uint8_t *view,const uint8_t *ev) {
     if(*(const uint16_t *)ev!=50u || k<1u || k>3u || !d || view[B_BUSY] || i<0 || (uint32_t)i>=ASSETS
        || !used((unsigned)i) || PLAYING || RECORDING || !(s=store()))
         return B_STOCK_NOTIFY(view,ev);
+    uint32_t now=MS_NOW;
+    s->touched=0;
+    if(!pointer((unsigned)i)) {                  /* a recorded take: its clip turns */
+        s->group++;
+        unsigned j=to_clip(s,(unsigned)i);
+        if(j==CLIP_NONE)return 0;
+        i=(int32_t)j;
+        *(int32_t *)(view+B_SELECTED)=i;
+        s->k_asset=(uint32_t)i;s->k_knob=k;s->k_time=now;
+    }
     uint8_t *a=ASSET(i);
     int32_t st=GET(a,A_START),e=GET(a,A_END),len=loop_of((unsigned)i),g=snap_grid();
     int32_t flag=GET(a,CLIP_ID_LOOP)&(int32_t)CLIP_POINTER;
-    uint32_t now=MS_NOW;
-    s->touched=0;
     if(s->k_asset!=(uint32_t)i || s->k_knob!=k || now-s->k_time>1500u || !s->undo_n) {
         s->group++;
         if(!remember(s,(unsigned)i,0))return 0;

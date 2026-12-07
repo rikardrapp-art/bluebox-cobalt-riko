@@ -44,8 +44,12 @@ transporten stoppad.
   filer (filnamn, start i filen, längd). Varv av ett loopat klipp som börjar
   på ett varv blir en loopad bit.
 - **CUT** gör COPY och tar sedan bort IN–OUT ur alla tagningar med Play på
-  spåret:
-  - tagning över hela området: slutet blir IN, och resten efter OUT blir ett
+  spåret. **En inspelad tagning ändras aldrig** (steg 6): den stängs av
+  (Play av) och ett pekarklipp med hela tagningen tar dess plats, och det är
+  klippet som klipps. Ligger tagningen helt inne i området stängs den bara
+  av. Slår man på originalet igen hörs det i hålen (klippen ligger med samma
+  tagningsnummer ovanpå och spelar samma ljud där de finns). För klipp:
+  - klipp över hela området: slutet blir IN, och resten efter OUT blir ett
     nytt klipp av samma fil, med samma tagningsnummer så att det ligger kvar
     på samma lager;
   - bara slutet eller början inne i området: tagningen kortas (början flyttas
@@ -133,7 +137,24 @@ ett projekt med klipp.
 
 Test: `tests/test_bpage.py` (19 kontroller).
 
+## Steg 6: originalet ligger kvar (klart i emulatorn)
+
+En edit ändrar aldrig en inspelad tagning, bara pekarklipp (`to_clip`):
+
+- **CUT** mitt i en tagning: originalet stängs av och två nya klipp gör
+  delarna före och efter. Över en hel tagning: originalet stängs bara av.
+- **Rattarna på B-sidan** på en inspelad tagning: originalet stängs av, ett
+  klipp med hela tagningen skapas och väljs, och det är klippet som ändras.
+- I listan blir originalet gruppens huvudrad (utan ACTIVE) med klippen
+  indragna under. Att slå på det igen fungerar som en ångra som sparas med
+  projektet.
+- UNDO återställer originalet (Play på) och tar bort klippen.
+
+Test: `tests/test_clip.py` (23), `tests/test_bpage.py` (19).
+
 ## Kommande steg
 
-3. B-sidan: SORT TAKE/TIME, DUP.
-6. EXPORT och FADE.
+- B-sidan: SORT TAKE/TIME. DUP stryks (COPY + PASTE och REP täcker det).
+- FADE.
+- Export: stock spelar redan in huvudmixen (spår 12, "Main", med alla
+  effekter) och FX1/FX2 (Rec FX WAV). En stamexport kan bygga på det.

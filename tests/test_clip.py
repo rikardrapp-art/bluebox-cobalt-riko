@@ -74,11 +74,12 @@ check(build(s,0)==build(u,0)==[(0,16,0)] and build(s,1)==build(u,1),'no clips: t
 del s
 select(u,0);transport(u,0,4*BAR,6*BAR)
 check(press(u,CUT)==1,'CUT bars 5-7 on track 1 is done')
-check(takes(u,0)==[('T1.WAV',0,4,0,0,False,1),('T1.WAV',6,16,6,0,True,1)],'CUT in the middle: the take ends at bar 5, a new clip of the same file (same take number, pointer) plays bars 7-17 from bar 7 of the file: '+str(takes(u,0)))
+check(takes(u,0)==[('T1.WAV',0,4,0,0,True,1),('T1.WAV',6,16,6,0,True,1)],'CUT in the middle: two clips of the file (same take number, pointers): bars 1-5, and bars 7-17 from bar 7 of the file: '+str(takes(u,0)))
+check(get(u,0,0x16d)==0 and name(u,0)=='T1.WAV' and get(u,0,0x166)==0 and get(u,0,0x167)==16*BAR and not get(u,0,LOOP)&PTR,'the recorded take stays as it was, inactive (Play off)')
 check(build(u,0)==[(0,4,0),(6,16,6)] and u.saves>=1 and u.mem_read(APP+0x73a1,1)==b'\1','the track plays the two parts through one stream; assets.xml saved and the project marked changed as after a take')
 check(press(u,UNDO)==1 and takes(u,0)==[('T1.WAV',0,16,0,0,False,1)] and build(u,0)==[(0,16,0)],'UNDO: one take again, the new clip gone: '+str(takes(u,0)))
 transport(u,0,0,16*BAR)
-check(press(u,CUT)==1 and takes(u,0)==[] and build(u,0)==[],'CUT over a whole take: it leaves the list (the file stays)')
+check(press(u,CUT)==1 and takes(u,0)==[] and build(u,0)==[] and name(u,0)=='T1.WAV' and get(u,0,0x16d)==0,'CUT over a whole take: it goes inactive, nothing plays (the take and file stay)')
 check(press(u,UNDO)==1 and takes(u,0)==[('T1.WAV',0,16,0,0,False,1)],'UNDO brings it back with its file name and fields: '+str(takes(u,0)))
 # COPY to another track
 transport(u,0,2*BAR,4*BAR)
@@ -92,7 +93,7 @@ check(press(u,UNDO)==1 and takes(u,1)==[('T2.WAV',0,8,0,0,False,2)],'UNDO remove
 # move: CUT + PASTE
 select(u,0);transport(u,0,8*BAR,16*BAR)
 press(u,CUT);transport(u,24*BAR,0,0);press(u,PASTE)
-check([x[:6] for x in takes(u,0)]==[('T1.WAV',0,8,0,0,False),('T1.WAV',24,32,8,0,True)] and build(u,0)==[(0,8,0),(24,32,8)],'CUT + PASTE moves bars 9-17 to bar 25: '+str(takes(u,0)))
+check([x[:6] for x in takes(u,0)]==[('T1.WAV',0,8,0,0,True),('T1.WAV',24,32,8,0,True)] and build(u,0)==[(0,8,0),(24,32,8)],'CUT + PASTE moves bars 9-17 to bar 25: '+str(takes(u,0)))
 press(u,UNDO);press(u,UNDO)
 check(takes(u,0)==[('T1.WAV',0,16,0,0,False,1)],'two UNDOs: as before the move')
 # paste on top: what is heard is copied (the newest take)

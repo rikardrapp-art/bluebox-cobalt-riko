@@ -570,9 +570,10 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   COPY remembers what the track plays in IN–OUT, CUT removes IN–OUT and
   keeps it for PASTE (CUT + PASTE moves), PASTE puts it at the cursor on top
   of what is there, UNDO takes back the last edit (back to the project's
-  load). Edits change the takes themselves: a cut in the middle of a take
-  gives two clips, a cut over a whole take removes it from the list, a paste
-  is a new clip. A clip plays part of a file another take uses, so nothing
+  load). A recorded take is never changed: a cut turns it off (ACTIVE off)
+  and clips take its place (a cut in the middle gives two clips, a cut over
+  the whole take only turns it off); turning it on again brings back what
+  was cut. A paste is a new clip. A clip plays part of a file another take uses, so nothing
   is written to the WAV files (the file stays until no clip uses it). Clips
   are saved with the project like takes. Edit points crossfade over about
   5 ms (stock playback), so they do not click.
