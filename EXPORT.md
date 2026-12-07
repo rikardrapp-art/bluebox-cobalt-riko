@@ -1,4 +1,4 @@
-# Export Stems (planerad, inte byggd)
+# Export Stems (vilande)
 
 TOOLS → **Export Stems**. Spelar låten en gång per spår och spelar in Main
 (stockens spår 12, huvudmixen med alla effekter), med bara det spåret
@@ -47,3 +47,21 @@ Avbryts med Stop: det pågående varvet kastas och allt återställs.
 - Rename av tagningens fil (namn per stam), eller en egen mapp.
 - Att Main faktiskt spelar in huvudmixen efter master-effekterna (provas på
   maskinen med stock först: arma Main, spela in).
+
+## Vilande: Main spelar inte in uppspelningen
+
+Manualen: "These WAV files will not be recorded in the Main Mix." Main-
+inspelningen tar bara ingångarna genom mixern. Spårat på M7 (de fyra
+anropen av punch-grinden `0x08058868`):
+
+- spårspelaren (`0x08057208`, vtable `0x0806b5a4`): spelar WAV och spelar
+  in spårets ingång;
+- inspelarnod typ 66 (`0x08055958`, vtable `0x0806b470`): spelar in de tolv
+  ingångsbuffertarna (grafbuffert 0–11, `0x0805331c`);
+- mixernod typ 46 (`0x0804fbac`, konstruktor `0x0804f674`, 12 kanalremsor à
+  304 byte): varje remsa (`0x0804f774`) spelar in före/efter fader.
+
+Ingen tar en summa där uppspelningen ingår, och var Main tas är inte hittat
+(grafen byggs ur data). Troligen läggs uppspelningen till efter den punkten:
+att få ut den kräver en egen kopia av slutmixen till inspelaren i M7:s
+heta väg. Skjuts upp. Under tiden: USB Send = MAIN och inspelning i en DAW.
