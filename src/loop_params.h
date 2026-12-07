@@ -9,6 +9,7 @@
 #define LOOP_ID_ON   0x17du   /* Off / On */
 #define SNAP_ID      0x180u   /* EDIT page 2 snap: Bar, 1/4, 1/8, 1/16, Off */
 #define SNAP_COUNT   5u
+#define SORT_ID      0x18au   /* B page list order: Take (by file), Time (by start) */
 /* M4 -> M7: the M4 main loop copies Loop On here when it changes; the M7
  * transport step reads it. Backup-SRAM line 0xee0 (free in stock and Cobalt:
  * Freeze controls end at 0xee0, the CPU meter starts at 0xf00). Written only

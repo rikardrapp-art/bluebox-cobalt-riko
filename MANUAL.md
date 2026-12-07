@@ -577,6 +577,15 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   is written to the WAV files (the file stays until no clip uses it). Clips
   are saved with the project like takes. Edit points crossfade over about
   5 ms (stock playback), so they do not click.
+- **B (Edit Configuration)** lists the takes per track. Clips stand indented
+  under their file in their own colour (cyan), with where they play
+  (`9:1-13:1`) and their laps (`x4`); while playing, what is heard is white.
+  With a row selected and the transport stopped, knob 1 sets the laps,
+  knob 2 moves the clip and knob 3 its end (by SNAP); knob 0 selects rows
+  as stock. On a recorded take the knobs turn it off and work on a clip of
+  it. **File → Sort** switches the list between *Take* (clips under their
+  file) and *Time* (flat, by start); it is saved with the project. Delete
+  keeps a file that a clip still plays.
 - The timeline shows the markers (small numbered yellow flags along the
   top, 1–8 from left to right), the IN–OUT range (cyan with
   LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;

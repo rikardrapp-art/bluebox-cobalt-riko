@@ -152,9 +152,26 @@ En edit ändrar aldrig en inspelad tagning, bara pekarklipp (`to_clip`):
 
 Test: `tests/test_clip.py` (23), `tests/test_bpage.py` (19).
 
+## Steg 7: Sort på B-sidan (klart i emulatorn)
+
+B-sidans **File**-meny (stock: Add, Remove, Rename, Delete, byggd med
+`0x0813dd90`) får ett femte val, **Sort** (händelse 0x12b, `b_menu` på
+anropet för Delete vid `0x08129c66`). Valet når B-vyns händelsehanterare
+(vtable `0x0814b540`, stock `0x08129790`) via `b_event`, som växlar:
+
+- **Take** (standard): klipp grupperade under sin fil, sorterade efter start.
+- **Time**: en platt lista per spår efter start, utan indrag; vid samma
+  start står den nyaste (den som hörs) först.
+
+Inställningen sparas med projektet (transportinställning 0x18a,
+`transsort`). Menyn stängs och listan byggs om som efter stockens val.
+Menytexten är alltid "Sort"; listan visar vilket läge som gäller.
+
+Test: `tests/test_bpage.py` (26).
+
 ## Kommande steg
 
-- B-sidan: SORT TAKE/TIME. DUP stryks (COPY + PASTE och REP täcker det).
+- DUP stryks (COPY + PASTE och REP täcker det).
 - FADE.
 - Export: stock spelar redan in huvudmixen (spår 12, "Main", med alla
   effekter) och FX1/FX2 (Rec FX WAV). En stamexport kan bygga på det.

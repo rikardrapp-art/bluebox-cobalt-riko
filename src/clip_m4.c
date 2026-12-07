@@ -426,16 +426,24 @@ int clip_button(unsigned which,struct clip_copy *unused) {
 #define B_COLOR    ((void (*)(uint8_t *,int,int))0x0813f951u)
 #define B_ROW_TAKE 20
 #define B_CLIP     23
+static int by_time(void) {
+    void *set=loop_transport_set();
+    return set && GET(set,SORT_ID);
+}
 /* The track's takes (indices at +32, count at +0x220), stock order first,
- * then grouped by file and sorted by start. */
+ * then grouped by file and sorted by start (Sort Take), or only by start,
+ * the newest first at the same start (Sort Time). */
 void b_takes(uint8_t *session,const uint16_t *track,uint8_t *out) {
     B_TAKES(session,track,out);
     uint16_t *x=(uint16_t *)(out+32);
     unsigned n=*(uint16_t *)(out+0x220u);
     uint16_t rank[256];
     if(n>256u)n=256u;
+    int flat=by_time();
     for(unsigned k=0;k<n;k++) {                 /* rank: the first take with its file */
-        unsigned r=k;
+        unsigned r=0;
+        if(flat){rank[k]=0;continue;}
+        r=k;
         for(unsigned j=0;j<k;j++)if(x[j]<ASSETS && x[k]<ASSETS && same_file(x[j],x[k])){r=rank[j];break;}
         rank[k]=(uint16_t)r;
     }
@@ -443,7 +451,9 @@ void b_takes(uint8_t *session,const uint16_t *track,uint8_t *out) {
         uint16_t v=x[k],rv=rank[k];
         int32_t sv=v<ASSETS ? GET(ASSET(v),A_START) : 0;
         unsigned j=k;
-        while(j && (rank[j-1u]>rv || (rank[j-1u]==rv && x[j-1u]<ASSETS && GET(ASSET(x[j-1u]),A_START)>sv))) {
+        int32_t nv=v<ASSETS ? GET(ASSET(v),A_TAKE)&0xfffff : 0;
+        while(j && (rank[j-1u]>rv || (rank[j-1u]==rv && x[j-1u]<ASSETS && (GET(ASSET(x[j-1u]),A_START)>sv
+               || (flat && GET(ASSET(x[j-1u]),A_START)==sv && (GET(ASSET(x[j-1u]),A_TAKE)&0xfffff)<nv))))) {
             x[j]=x[j-1u];rank[j]=rank[j-1u];j--;
         }
         x[j]=v;rank[j]=rv;
@@ -465,7 +475,7 @@ int b_name(uint8_t *session,const uint32_t *asset,char *buf) {
     if(!r || i>=ASSETS || !used(i))return r;
     unsigned n=0;
     while(n<200u && buf[n])n++;
-    if(pointer(i)) {
+    if(pointer(i) && !by_time()) {               /* Sort Time: a flat list */
         buf[n+2u]=0;
         for(unsigned k=n;k;k--)buf[k+1u]=buf[k-1u];
         buf[0]=' ';buf[1]=' ';n+=2u;
@@ -605,6 +615,33 @@ int b_notify(uint8_t *view,const uint8_t *ev) {
     SESSION[0x73a1]=1;
     ASSETS_SAVE(SESSION);
     view[B_VIEW_STALE]=1;                    /* the list shows it */
+    return 0;
+}
+
+/* ---- B page File menu (stock: Add 17, Remove 0x12a, Rename 0x129, Delete
+ * 0x128, added with 0x0813dd90; picks reach the event handler 0x08129790,
+ * vtable slot 0x0814b540, as event 2 with the id at +12) ----
+ * "Sort" after Delete switches the list between Take and Time; saved with
+ * the project (transport set, "transsort"). */
+#define MENU_ADD     ((void (*)(void *,const char *,unsigned,int))0x0813dd91u)
+#define MENU_SHOW    ((void (*)(void *,int))0x0813dc67u)
+#define PANEL_SHOW   ((void (*)(void *,int))0x08138221u)
+#define B_STOCK_EVENT ((int (*)(uint8_t *,const uint8_t *))0x08129791u)
+#define B_MENU_SORT  0x12bu
+void b_menu(void *menu,const char *label,unsigned id,int c) {
+    MENU_ADD(menu,label,id,c);
+    MENU_ADD(menu,"Sort",B_MENU_SORT,c);
+}
+int b_event(uint8_t *view,const uint8_t *ev) {
+    if(*(const uint16_t *)ev!=2u || *(const uint16_t *)(ev+12)!=B_MENU_SORT)return B_STOCK_EVENT(view,ev);
+    void *set=loop_transport_set();
+    if(set) {
+        PUT(set,SORT_ID,!GET(set,SORT_ID));
+        SESSION[0x73a1]=1;                       /* project changed */
+    }
+    MENU_SHOW(view+0x3acu,1);                    /* closes the menu, as stock after a pick */
+    PANEL_SHOW(view+0x16bcu,0);
+    view[B_VIEW_STALE]=1;
     return 0;
 }
 
