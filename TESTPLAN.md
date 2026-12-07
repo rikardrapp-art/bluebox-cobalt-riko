@@ -1,0 +1,51 @@
+# Testplan på maskinen
+
+Varje firmware i `~/bluebox/steg/<n-namn>/BLUEBOX.BIN` innehåller allt i
+stegen före. Installera som vanligt (BLUEBOX.BIN på kortets rot, starta om).
+Ha en kopia av officiella `~/bluebox/BLUEBOX.BIN` till hands för att gå
+tillbaka, och prova klipp och rensning på en **kopia** av ett projekt.
+
+Gång: testa steg 1, 2 och 3 för sig, sedan steg 20 för allt annat. Fungerar
+något inte i steg 20, gå bakåt i tabellen för att se i vilket steg det kom.
+Rapportera som "steg 20, B-sidan punkt 3".
+
+| Steg | Nytt | Detaljerade teststeg |
+|---|---|---|
+| 1-duck | FX-ducking | DUCK.md |
+| 2-duck-loop | Loop mellan Punch In/Out | LOOP.md |
+| 3-duck-loop-disarm | Auto Disarm (TOOLS → User Settings) | DISARM.md |
+| 4-edit-markers | EDIT sida 1: IN/OUT, PUNCH, LOOP, MARK, < > | MARKERS.md, EDIT_PAGE.md |
+| 5-edit-timeline | Flaggor, IN–OUT-band, valt spår | TIMELINE.md |
+| 6-edit-page2-snap | Sida 2 med A, SNAP | EDIT_PAGE.md |
+| 7, 8 | Äldre klippversion (edits.bin), ersatt; hoppa över | – |
+| 9-edit-sel-zoom | SEL, tryck på tider sätter från markören, zoom | EDIT_PAGE.md |
+| 10-edit-knobs | Ratt 2 spår, ratt 3 flyttar IN–OUT, SNAP i hörnet | EDIT_PAGE.md |
+| 11-edit-accel-zoom | Acceleration efter zoom | EDIT_PAGE.md |
+| 12–16 | Pekarklipp steg 1–5 (fält, edits, B-listan, rattar, Del) | POINTER_CLIPS.md |
+| 17-clip-keep-original | CUT/rattar ändrar aldrig en inspelad tagning | POINTER_CLIPS.md |
+| 18-bpage-sort | B-sidan File → Sort (Take/Time) | POINTER_CLIPS.md |
+| 19-punch-take-end | Punch slutar vid OUT, fortsätter spela, Auto Disarm | DISARM.md |
+| 20-delete-keeps-original | Delete på original som klipp spelar stänger bara av | POINTER_CLIPS.md |
+
+## Titta extra på
+
+1. **Ducking** (steg 1): pumpar rätt, inget sprak, CPU-mätaren.
+2. **Loop** (steg 2): skarven vid OUT → IN hörs inte; MIDI-klockan till
+   externa maskiner håller takten varv efter varv.
+3. **Punch + loop** (steg 2/19): inspelning startad mitt i loopen börjar
+   nästa varv; tagningen går exakt IN–OUT; med Punch av skriver varje varv
+   över.
+4. **Markers-hopp under uppspelning** (steg 4): sker på nästa ettslag, klockan
+   håller.
+5. **Knappstorlek och rubriker** (steg 4/9): går SEL och tiderna att träffa,
+   syns PLAY FROM / IN / OUT i det lilla typsnittet.
+6. **Rattarna** (steg 11): långsamt = ett SNAP-steg, snabbt = lika fort på
+   skärmen oavsett zoom. Gränserna är gissade, säg hur det känns.
+7. **Klipp** (steg 20): CUT mitt i, PASTE, REP (B-sidans ratt 1), UNDO; skarvar
+   och varv i upprepade klipp hörs inte; spara, ladda om projektet, allt
+   ligger kvar.
+8. **Del unused WAVs** (projektmenyn, stock) på en kopia: klippen spelar
+   efteråt.
+9. **Export** (stock, för planen i EXPORT.md): arma Main, spela in med
+   uppspelning; tas WAV-uppspelningen med eller inte? Slå på Rec FX WAV och
+   se vad FX1/FX2-filerna innehåller.
