@@ -240,7 +240,16 @@ def fill(q):
   if 0<=yy<240:q.mem_write(FB+(yy*320+x)*4,row[:max(0,min(w,320-x))*4])
 stub(u,0x8101408,fill)
 u.mem_write(CTX,b'\1\1\0\0'+struct.pack('<I',SURF));u.mem_write(SURF,struct.pack('<IHHBBH',FB,320,240,1,1,4))
+asset(4,2,10*BAR,14*BAR,5);call(u,0x812028e,APP+0xef8+4*20,0x87,0x40000000|BAR)   # a clip looping 1 bar, 4 laps, track 3
+fills=[]
+def fill2(q):
+ fill(q);r=q.reg_read(UC_ARM_REG_R2);fills.append(struct.unpack('<HHHH',q.mem_read(r+4,8)))
+stub(u,0x8101408,fill2)
 u.mem_write(FB,bytes(320*240*4));call(u,0x813a1f8,V,CTX)
+tr=struct.unpack('<4i',u.mem_read(TL+4,16));rh=u32(u,TL+0x30dc);x0=tr[0]+10;wd=tr[2]-15
+xs=[x0+int(b*BAR*wd/(16*BAR)) for b in (11,12,13)]
+ticks=sorted(x for w,h,x,y in fills if w==1 and h==rh)
+check(all(x in ticks for x in xs) and len([x for x in ticks if x0+int(10*BAR*wd/(16*BAR))<x<x0+int(14*BAR*wd/(16*BAR))])==3,'a looping clip (bars 11-15, 1-bar laps) gets a line across its row at each lap: '+str((xs,ticks)))
 Image.frombytes('RGBA',(320,240),bytes(u.mem_read(FB,320*240*4)),'raw','BGRA').convert('RGB').resize((960,720),Image.Resampling.NEAREST).save(ROOT/'tests/edit-page-preview.png')
 call(u,0x8120264,SET,0x180,3);call(u,L['edit_page_flip']);u.mem_write(TL+0x30d0,b'\1\1')
 u.mem_write(FB,bytes(320*240*4));call(u,0x813a1f8,V,CTX)

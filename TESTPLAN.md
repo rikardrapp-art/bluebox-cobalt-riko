@@ -5,9 +5,9 @@ stegen före. Installera med `tools/flash.sh <steg>` (t.ex. `tools/flash.sh 21`,
 Ha en kopia av officiella `~/bluebox/BLUEBOX.BIN` till hands för att gå
 tillbaka, och prova klipp och rensning på en **kopia** av ett projekt.
 
-Gång: testa steg 1, 2 och 3 för sig, sedan steg 21 för allt annat. Fungerar
-något inte i steg 21, gå bakåt i tabellen för att se i vilket steg det kom.
-Rapportera som "steg 21, B-sidan punkt 3".
+Gång: testa steg 1, 2 och 3 för sig, sedan steg 22 för allt annat. Fungerar
+något inte i steg 22, gå bakåt i tabellen för att se i vilket steg det kom.
+Rapportera som "steg 22, B-sidan punkt 3".
 
 | Steg | Nytt | Detaljerade teststeg |
 |---|---|---|
@@ -27,6 +27,7 @@ Rapportera som "steg 21, B-sidan punkt 3".
 | 19-punch-take-end | Punch slutar vid OUT, fortsätter spela, Auto Disarm | DISARM.md |
 | 20-delete-keeps-original | Delete på original som klipp spelar stänger bara av | POINTER_CLIPS.md |
 | 21-bpage-start-rep | B-sidan: ratt 1 start, 2 slut, 3 flytta; REP − xN + i knappraden | POINTER_CLIPS.md steg 9 |
+| 22-timeline-laps | Streck vid varje varv på upprepade klipp i tidslinjen | TIMELINE.md |
 
 ## Titta extra på
 
@@ -42,7 +43,7 @@ Rapportera som "steg 21, B-sidan punkt 3".
    syns PLAY FROM / IN / OUT i det lilla typsnittet.
 6. **Rattarna** (steg 11): långsamt = ett SNAP-steg, snabbt = lika fort på
    skärmen oavsett zoom. Gränserna är gissade, säg hur det känns.
-7. **Klipp** (steg 21): CUT mitt i, PASTE, REP (− och + i B-sidans knapprad), start/slut/flytta (ratt 1–3), UNDO; skarvar
+7. **Klipp** (steg 22): CUT mitt i, PASTE, REP (− och + i B-sidans knapprad), start/slut/flytta (ratt 1–3), UNDO; skarvar
    och varv i upprepade klipp hörs inte; spara, ladda om projektet, allt
    ligger kvar.
 8. **Del unused WAVs** (projektmenyn, stock) på en kopia: klippen spelar

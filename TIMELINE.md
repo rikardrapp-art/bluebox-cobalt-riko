@@ -40,3 +40,10 @@ Patchar: vtabell plats 1 (rita, 0x0814b950) och 5 (touch, 0x0814b960).
 2. Välj ett spår på mixern, gå till EDIT: raden är markerad.
 3. Tryck på en rad i tidslinjen: markören flyttas som förut (och spåret
    väljs om man träffar).
+
+## Varv på upprepade klipp
+
+Ett loopande klipp (Play på) får ett svart streck tvärs över sin rad vid
+varje varv, så att det syns att det är upprepat. Ligger varven tätare än 3
+px (utzoomat) ritas vart k:te. Strecken ritas även där en nyare tagning
+döljer klippet. Test: `tests/test_edit_page.py`.

@@ -131,6 +131,21 @@ void edit_timeline_draw(uint8_t *tl,uint8_t *ctx) {
                     if(gl[row]&(4>>col))tl_rect(surface,x+1+(int)i*4+col,y+5-row,1,1,C_WHITE);
         }
     }
+    /* looping clips: a black line across the row at each lap (every k-th
+     * when laps are closer than 3 px) */
+    for(unsigned i=0;i<1024u;i++) {
+        uint8_t *a=MK_SESSION+0xef8u+i*20u;
+        const char *f=*(const char *const *)(a+16);
+        if(!f || !f[0] || !MK_GET(a,0x16du))continue;
+        int32_t len=MK_GET(a,0x87u)&0x3fffffff,st=MK_GET(a,0x166u),e=MK_GET(a,0x167u),t=MK_GET(a,0x164u);
+        if(len<=0 || e-st<=len || t<0 || t>=g.rows)continue;
+        int32_t k=(int32_t)(3.0f*(float)g.span/((float)len*(float)g.width))+1;
+        int y=tl_row_y(&g,t);
+        for(int32_t p=st+k*len;p<e;p+=k*len) {
+            int x=tl_x(&g,p);
+            if(x>=0)tl_rect(surface,x,y,1,g.row_h,C_BLACK);
+        }
+    }
     /* selected track */
     int sel=TL_SELECTED;
     if(sel<g.rows) {
