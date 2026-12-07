@@ -27,6 +27,14 @@ Spårningen står i `EDIT_SPARNING.md`, markers i `MARKERS.md`, loopen i
   tagningen som hörs vid spelpositionen på valt spår (nyaste med Play på;
   för ett redigerat spår den bit det spelar). IN- och OUT-rutorna lämnar 20
   px var.
+- **Acceleration i skärmpixlar** (2026-12-07): rattens hastighet (råenheter
+  per ms, utjämnad; paus över 250 ms eller byte av riktning nollställer) ger
+  pixlar per rattsteg: 0 under 1,5 enheter/ms, sedan 0,75·(v−1)², högst 48 px
+  (en sjättedel av tidslinjen). Pixlarna räknas om till ticks med
+  tidslinjens skala (omfång / bredd), så en vridning känns likadan vid varje
+  zoom. Är steget mindre än rutnätet, eller vridningen långsam, flyttas ett
+  SNAP-steg; snabbare steg landar på SNAP-rutnätet. Konstanterna (1,5, 0,75,
+  48) justeras på maskinen.
 - **Rattarna** (båda sidorna): 0 zoom (hela låten, 64, 32, 16, 8, 4 takter;
   vyn börjar en fjärdedel före spelpositionen, på en taktgräns), 1 markören
   i SNAP-steg, 2 spår (stockens val, 0x08121c90, ett per steg), 3 flyttar

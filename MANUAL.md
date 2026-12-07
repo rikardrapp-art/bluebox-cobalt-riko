@@ -547,9 +547,10 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
 - **Knobs**, both pages: **0** zooms the timeline (the whole song, then 64,
   32, 16, 8, 4 bars, following the play position), **1** moves the cursor,
   **2** selects the track (as on the mixer), **3** slides the whole IN–OUT
-  range, keeping its length (handy for moving a loop along the song). The
-  cursor and the range move one SNAP step per click; turn fast for bigger
-  steps.
+  range, keeping its length (handy for moving a loop along the song). Turned
+  slowly, the cursor and the range move one SNAP step per click; turned
+  faster they move further across the screen, the same feel at every zoom
+  (zoomed in, a fast turn covers less time), always landing on the SNAP grid.
 - **SNAP** (page 2: Bar, 1/4, 1/8, 1/16, Off; tap to step) is the grid for
   both pages, shown in the bottom right corner of the timeline. Off is exact (knobs step 1/64 note). Nothing is forced onto
   bars: a loop that is not whole bars drifts against gear on MIDI clock.

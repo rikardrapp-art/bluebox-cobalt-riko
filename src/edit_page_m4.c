@@ -23,7 +23,8 @@
  * song, 64, 32, 16, 8, 4 bars; the view follows the play position), 1 moves
  * the cursor by SNAP steps, 2 selects the track (the stock selection, as on
  * the mixer), 3 slides the whole IN-OUT range by SNAP steps, keeping its
- * length; turning fast takes bigger steps. Nothing is forced onto bars.
+ * length. Turning fast moves further in pixels on the screen, the same at
+ * every zoom; slowly, one SNAP step. Nothing is forced onto bars.
  *
  * Stock EDIT view (built by 0x08130bbc into the UI root at +0x126000, 0x4538
  * bytes, no room left): three column groups at +0x3188/+0x338c/+0x3590
@@ -386,17 +387,44 @@ int edit_page_event(uint8_t *view,const uint8_t *ev) {
     return 0;
 }
 
-/* Turn speed (raw units per ms, as gate_ux.h): slow turns step one, faster
- * 2, 4, 8, 16. A pause over 250 ms or a direction change starts slow. */
+/* Turn speed, raw units per ms (as gate_ux.h), smoothed over the last
+ * clicks; a pause over 250 ms or a direction change starts again from 0. */
 #define UI_NOW (*(volatile uint32_t *)0x3001eb3cu)   /* stock ms clock */
-static int accel(struct edit_state *s,int raw) {
+static float turn_speed(struct edit_state *s,int raw) {
     uint32_t now=UI_NOW,dt=now-s->turn_last;
     int dir=raw>0 ? 1 : -1,n=raw>0 ? raw : -raw;
     float rate=s->turn_rate;
     if(s->turn_dir!=dir || dt>250u || !(rate>=0.f && rate<1e6f))rate=0.f;
     else rate=.5f*rate+.5f*(float)n/(float)(dt ? dt : 1u);
     s->turn_last=now;s->turn_dir=dir;s->turn_rate=rate;
-    return rate<2.f ? 1 : rate<4.f ? 2 : rate<8.f ? 4 : rate<16.f ? 8 : 16;
+    return rate;
+}
+/* Acceleration on the screen, not in time: the speed picks how many pixels
+ * one click moves (0 below 1.5 units/ms, then rising with the square of the
+ * speed, at most 48 px, a sixth of the timeline), and the zoom turns pixels
+ * into ticks, so a turn feels the same at every zoom. A slow turn, or a
+ * click smaller than the grid, moves one SNAP step; faster moves land on
+ * the SNAP grid. */
+#define PX_MAX 48.f
+static float click_px(float rate) {
+    if(rate<1.5f)return 0.f;
+    float p=.75f*(rate-1.f)*(rate-1.f);
+    return p>PX_MAX ? PX_MAX : p;
+}
+static int64_t knob_move(int64_t from,int dir,int clicks,unsigned sn,float px) {
+    struct tl_geo g;
+    int32_t grid=markers_grid(sn),fine=grid ? grid : MK_FINE;
+    float ticks=px>0.f && tl_geo(EDIT_VIEW+TL_OFFSET,&g) ? px*(float)g.span/(float)g.width : 0.f;
+    if(ticks<=(float)fine) {         /* slow: one grid step per click */
+        for(;clicks;clicks--)from=markers_snap_step(from,dir,sn);
+        return from;
+    }
+    float m=(float)clicks*ticks;
+    int32_t by=m>(float)0x3fffffff ? 0x3fffffff : (int32_t)m;      /* ticks fit 32 bits */
+    int64_t to=from+(int64_t)dir*by;
+    if(grid)to=markers_round(to,sn);
+    if(dir>0 ? to<=from : to>=from)to=markers_snap_step(from,dir,sn);
+    return to<0 ? 0 : to;
 }
 /* Knobs (both pages): 0 zoom, 1 cursor, 2 track, 3 the IN-OUT range. The
  * stock model counts the turn (0 and 1 share the PLAY FROM model); steps are
@@ -425,15 +453,16 @@ static void knob(uint8_t *view,unsigned k,int delta) {
         return;
     }
     unsigned sn=snap();
-    d*=accel(s,delta);
+    float px=click_px(turn_speed(s,delta));
+    int clicks=d*dir;
     struct transport t;
     read_t(&t);
     if(k==1u) {
         if(SESSION[0x7408])t.cursor=markers_position();   /* playing: from where it plays */
-        for(;d;d-=dir)t.cursor=markers_snap_step(t.cursor,dir,sn);
+        t.cursor=knob_move(t.cursor,dir,clicks,sn,px);
     } else {                        /* the range: IN on the grid, OUT keeps the length */
         int64_t len=t.out-t.in;
-        for(;d;d-=dir)t.in=markers_snap_step(t.in,dir,sn);
+        t.in=knob_move(t.in,dir,clicks,sn,px);
         t.out=t.in+len;
     }
     T_WRITE(SESSION,&t);

@@ -118,9 +118,25 @@ u.mem_write(IN,struct.pack('<qq',4*BAR+BEAT,6*BAR));moves=[]
 for d in DELTAS:
  a=pin();m=model(3);knob(3,d);moves.append((model(3)-m,pin()-a,pout()-pin()))
 check(moves[1][:2]==(2,2*BAR-BEAT) and all(mv==n*BAR for n,mv,_ in moves[2:]) and all(l==2*BAR-BEAT for _,_,l in moves) and pin()%BAR==0,'knob 3, slow turn, SNAP Bar: IN-OUT slides, IN to the bar line then a bar per step, the length kept: '+str(moves))
-u.mem_write(IN,struct.pack('<qq',4*BAR,8*BAR));fast=[]
-for d in (400,)*6:a=pin();m=model(3);knob(3,d,ms=1);fast.append((model(3)-m,(pin()-a)//BAR))
-check(fast[0][1]==fast[0][0] and any(n and mv>=2*n for n,mv in fast) and pout()-pin()==4*BAR,'turned fast (1 ms apart): bigger steps (model steps, bars moved): '+str(fast))
+# fast turns: the move is in pixels on the screen, so the same turn moves
+# 4x the time when the view shows 4x as much; on the SNAP grid
+TLG=V+0x98;tw=rect(u,TLG)[2]-15
+def fast_run(span_bars,clicks=6):
+ u.mem_write(TLG+0x30c0,struct.pack('<qq',0,span_bars*BAR))
+ u.mem_write(IN,struct.pack('<qq',100*BAR,104*BAR));knob(3,400,ms=1000)   # slow first click
+ a=pin()
+ for _ in range(clicks):knob(3,400,ms=1)
+ return pin()-a
+wide=fast_run(64);narrow=fast_run(16)
+px=lambda ticks,span:ticks*tw/(span*BAR)
+check(wide>0 and narrow>0 and wide%BAR==0 and narrow%BAR==0 and abs(px(wide,64)-px(narrow,16))<=.1*px(wide,64) and wide>=3*narrow,'fast turn: about the same distance on screen (within 10%%: each click lands on the grid) at 64 and 16 bars wide (%.0f px / %.0f px), so %d vs %d bars; on the grid'%(px(wide,64),px(narrow,16),wide//BAR,narrow//BAR))
+u.mem_write(TLG+0x30c0,struct.pack('<qq',0,4*BAR));call(u,0x8120264,SET,0x180,3)
+u.mem_write(IN,struct.pack('<qq',100*BAR,104*BAR));knob(3,400,ms=1000);a=pin()
+for _ in range(4):knob(3,400,ms=1)
+mv=pin()-a
+check(mv%240==0 and mv>0,'zoomed in to 4 bars, SNAP 1/16: a fast turn still lands on sixteenths (%d of them)'%(mv//240))
+call(u,0x8120264,SET,0x180,0);u.mem_write(TLG+0x30c0,struct.pack('<qq',0,64*BAR))
+u.mem_write(IN,struct.pack('<qq',4*BAR,8*BAR))
 knob(3,400,ms=1000);a=pin();m=model(3);knob(3,400,ms=1000)
 check(pin()-a==(model(3)-m)*BAR,'after a pause, one bar per step again')
 # knob 2: the track (stock selection), one per step
