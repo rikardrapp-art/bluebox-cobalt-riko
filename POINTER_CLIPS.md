@@ -190,3 +190,15 @@ Test: `tests/test_bpage.py` (28).
 - **Export**: behövs inte som egen funktion. Stock spelar redan in
   huvudmixen (spår 12, "Main", med alla effekter) och FX1/FX2 (Rec FX WAV).
   En stamexport i ett svep kan byggas på det om det behövs.
+
+## Del unused WAVs (stock, projektmenyn)
+
+Stock har rensningen redan: projektmenyn, "Del unused WAVs?" (`0x0813e51e`,
+bekräftelse id 330, `0x08122478` lägger kommando 36 i filkön
+`0x30016fd0`). Själva jämförelsen körs i filkön och är inte spårad.
+Pekarklipp bär samma filnamn som sin originaltagning, och originalet ligger
+kvar (inaktivt) så länge ett klipp spelar filen, så en fil som något klipp
+använder står alltid i projektets tagningslista. Ingen egen Clean up i
+TOOLS behövs. Prova ändå på en kopia av ett projekt först på maskinen:
+spela in, klipp, stäng av originalet, kör rensningen, kontrollera att
+klippen spelar.
