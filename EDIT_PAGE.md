@@ -40,9 +40,8 @@ Spårningen står i `EDIT_SPARNING.md`, markers i `MARKERS.md`, loopen i
   i SNAP-steg, 2 spår (stockens val, 0x08121c90, ett per steg), 3 flyttar
   hela IN–OUT i SNAP-steg med samma längd. IN och OUT ställs i övrigt med
   tryck och SEL. SNAP är alltså markörrattens upplösning; värdet visas
-  alltid i tidslinjens nedre högra hörn (3×5-typsnitt). Acceleration: snabb
-  vridning ger 2, 4, 8, 16 steg per rattsteg (som `gate_ux.h`, stockens
-  ms-klocka 0x3001eb3c); paus över 250 ms eller byte av riktning börjar om.
+  alltid i tidslinjens nedre högra hörn (3×5-typsnitt). Ratt 1 och 3
+  accelererar i skärmpixlar (ovan); zoom och spår går ett steg i taget.
 - **Zoom**: stock sätter alltid tidslinjen från 0 till låtens slut (minst 30
   takter) i `0x0812fcf4`; kroken vid 0x08130764 (`edit_timeline_range`)
   sätter start/omfång när zoom är på. Touch räknar med samma fält.
