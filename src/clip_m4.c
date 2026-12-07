@@ -546,15 +546,22 @@ void clip_tick(void) {
     if(changed)((uint8_t *)s->b_view)[B_VIEW_STALE]=1;
 }
 
-/* ---- B page knobs (stock vtable slot 0x0814b544, notify 0x08129a08) ----
+/* ---- B page knobs and REP (stock vtable slot 0x0814b544, notify 0x08129a08) ----
  * Stock: every knob (event 50: knob at +12, clicks at +16) moves the list
  * selection; the selected take is at view+0x1a2c. Here knob 0 stays the
- * selection; on a selected take knob 1 sets its laps (REP: a take that does
- * not loop starts looping its whole length), knob 2 moves it, knob 3 moves
- * its end; both by SNAP. Turns of one knob on one take are one UNDO. */
+ * selection; on a selected take knob 1 moves its start, knob 2 its end
+ * (the sound stays where it is, more or less of the file shows), knob 3
+ * moves the whole take; by SNAP. On a looping take the start goes by whole
+ * laps. REP - and + in the button bar set the laps (a take that does not
+ * loop starts looping its whole length). Turns of one knob, or REP presses,
+ * on one take are one UNDO. */
 #define B_STOCK_NOTIFY ((int (*)(uint8_t *,const uint8_t *))0x08129a09u)
 #define B_SELECTED 0x1a2cu
 #define B_BUSY     0x1752u
+#define K_START 1u
+#define K_END   2u
+#define K_MOVE  3u
+#define K_LAPS  4u
 static int32_t snap_grid(void) {
     static const int32_t grid[SNAP_COUNT]={3840,960,480,240,15};   /* Off: 1/64 */
     void *set=loop_transport_set();
@@ -566,56 +573,136 @@ static int32_t on_grid(int32_t t,int32_t g,int dir) {
     if(dir<0 && r<t)return r;               /* a step back first goes to the line */
     return r+dir*g;
 }
-int b_notify(uint8_t *view,const uint8_t *ev) {
-    unsigned k=*(const uint16_t *)(ev+12);
-    int32_t d=*(const int16_t *)(ev+16);
+static int b_selected(uint8_t *view) {
     int32_t i=*(const int32_t *)(view+B_SELECTED);
+    return i>=0 && (uint32_t)i<ASSETS && used((unsigned)i) ? i : -1;
+}
+static void rep_show(uint8_t *view);
+/* One change of the selected take: knob k (K_*) by d steps. */
+static int b_change(uint8_t *view,unsigned k,int32_t d) {
+    int32_t i=b_selected(view);
     struct clip_store *s;
-    if(*(const uint16_t *)ev!=50u || k<1u || k>3u || !d || view[B_BUSY] || i<0 || (uint32_t)i>=ASSETS
-       || !used((unsigned)i) || PLAYING || RECORDING || !(s=store()))
-        return B_STOCK_NOTIFY(view,ev);
+    if(!d || view[B_BUSY] || i<0 || PLAYING || RECORDING || !(s=store()))return 0;
     uint32_t now=MS_NOW;
     s->touched=0;
-    if(!pointer((unsigned)i)) {                  /* a recorded take: its clip turns */
+    if(!pointer((unsigned)i)) {                  /* a recorded take: its clip changes */
         s->group++;
         unsigned j=to_clip(s,(unsigned)i);
-        if(j==CLIP_NONE)return 0;
+        if(j==CLIP_NONE)return 1;
         i=(int32_t)j;
         *(int32_t *)(view+B_SELECTED)=i;
         s->k_asset=(uint32_t)i;s->k_knob=k;s->k_time=now;
     }
     uint8_t *a=ASSET(i);
     int32_t st=GET(a,A_START),e=GET(a,A_END),len=loop_of((unsigned)i),g=snap_grid();
-    int32_t flag=GET(a,CLIP_ID_LOOP)&(int32_t)CLIP_POINTER;
+    int32_t ofs=GET(a,CLIP_ID_OFS),flag=GET(a,CLIP_ID_LOOP)&(int32_t)CLIP_POINTER;
     if(s->k_asset!=(uint32_t)i || s->k_knob!=k || now-s->k_time>1500u || !s->undo_n) {
         s->group++;
-        if(!remember(s,(unsigned)i,0))return 0;
+        if(!remember(s,(unsigned)i,0))return 1;
     }
     s->k_asset=(uint32_t)i;s->k_knob=k;s->k_time=now;
     int dir=d>0 ? 1 : -1;
     for(int32_t n=d>0 ? d : -d;n;n--) {
-        if(k==1u) {                          /* laps */
+        if(k==K_LAPS) {
             if(!len)len=e-st;
             int32_t laps=(e-st+len-1)/len+dir;
             if(laps<1)laps=1;
             e=st+laps*len;
-        } else if(k==2u) {                   /* move */
+        } else if(k==K_MOVE) {
             int32_t to=on_grid(st,g,dir);
             if(to<0)to=0;
             e+=to-st;st=to;
-        } else {                             /* end */
+        } else if(k==K_END) {
             int32_t to=on_grid(e,g,dir);
             if(to>st)e=to;
+        } else if(len) {                     /* start of a loop: whole laps */
+            int32_t to=st+dir*len;
+            if(to>=0 && to<e)st=to;
+        } else {                             /* start: the sound stays */
+            int32_t to=on_grid(st,g,dir);
+            if(to<0)to=0;
+            if(to<e && ofs+(to-st)>=0){ofs+=to-st;st=to;}
         }
     }
-    PUT(a,A_START,st);PUT(a,A_END,e);
-    if(k==1u)PUT(a,CLIP_ID_LOOP,flag|len);
+    PUT(a,A_START,st);PUT(a,A_END,e);PUT(a,CLIP_ID_OFS,ofs);
+    if(k==K_LAPS)PUT(a,CLIP_ID_LOOP,flag|len);
     uint16_t tr=(uint16_t)GET(a,A_TRACK);
     if(tr<CLIP_TRACKS)TRACK_BUILD(SESSION,&tr);
     SESSION[0x73a1]=1;
     ASSETS_SAVE(SESSION);
     view[B_VIEW_STALE]=1;                    /* the list shows it */
-    return 0;
+    rep_show(view);
+    return 1;
+}
+
+/* REP in the stock button bar (y 182 from the bottom, 38 high): File 0..64,
+ * - 64..112, the laps 112..176, + 176..224, Learn 224..320. The stock bar
+ * lays out File and Learn on event 212 (through this notify); they are
+ * placed again after it. The buttons are children of the view. */
+#define B_FILE  0x16bcu
+#define B_LEARN 0x175cu
+#define B_LAYOUT_EV 212u
+#define REP_MINUS 0x1b0u
+#define REP_VALUE 0x1b1u
+#define REP_PLUS  0x1b2u
+#define BUTTON_BYTES 160u
+#define BUTTON_ID 0x14u
+#define ALLOC        ((uint8_t *(*)(unsigned,unsigned))0x08103129u)
+#define BUTTON_CTOR  ((void (*)(uint8_t *))0x08138155u)
+#define BUTTON_RECT  ((void (*)(uint8_t *,const int *))0x08137d05u)
+#define BUTTON_TEXT  ((void (*)(uint8_t *,const char *))0x0813820du)
+#define ADD_CHILD    ((void (*)(uint8_t *,uint8_t *))0x0813a345u)
+static uint8_t *rep_button(unsigned n) {
+    struct clip_store *s=store();
+    return s && s->b_rep ? (uint8_t *)s->b_rep+n*BUTTON_BYTES : 0;
+}
+static void rep_show(uint8_t *view) {
+    uint8_t *v=rep_button(1);
+    if(!v)return;
+    char t[8];char *p=t;
+    int32_t i=b_selected(view);
+    if(i>=0) {
+        int32_t st=GET(ASSET(i),A_START),e=GET(ASSET(i),A_END),len=loop_of((unsigned)i);
+        int32_t laps=len && e>st ? (e-st+len-1)/len : 1;
+        char d[6];unsigned m=0;
+        *p++='x';
+        do{d[m++]=(char)('0'+laps%10);laps/=10;}while(laps && m<5u);
+        while(m)*p++=d[--m];
+    }
+    *p=0;
+    BUTTON_TEXT(v,t);
+}
+static void rep_layout(uint8_t *view) {
+    struct clip_store *s=store();
+    if(!s)return;
+    if(!s->b_rep) {
+        uint8_t *b=ALLOC(3u*BUTTON_BYTES,1);
+        if(!b)return;
+        for(unsigned n=0;n<3u*BUTTON_BYTES;n++)b[n]=0;
+        static const char *const text[3]={"-","","+"};
+        for(unsigned n=0;n<3u;n++) {
+            uint8_t *x=b+n*BUTTON_BYTES;
+            BUTTON_CTOR(x);
+            ADD_CHILD(view,x);
+            BUTTON_TEXT(x,text[n]);
+            *(uint32_t *)(x+BUTTON_ID)=REP_MINUS+n;
+        }
+        s->b_rep=(uint32_t)b;
+    }
+    static const int r[5][4]={{0,182,64,38},{64,182,48,38},{112,182,64,38},{176,182,48,38},{224,182,96,38}};
+    BUTTON_RECT(view+B_FILE,r[0]);
+    for(unsigned n=0;n<3u;n++)BUTTON_RECT(rep_button(n),r[n+1u]);
+    BUTTON_RECT(view+B_LEARN,r[4]);
+    rep_show(view);
+}
+int b_notify(uint8_t *view,const uint8_t *ev) {
+    unsigned type=*(const uint16_t *)ev,k=*(const uint16_t *)(ev+12);
+    if(type==50u && k>=1u && k<=3u && b_change(view,k==1u ? K_START : k==2u ? K_END : K_MOVE,*(const int16_t *)(ev+16)))
+        return 0;
+    int r=B_STOCK_NOTIFY(view,ev);
+    if(type==B_LAYOUT_EV)rep_layout(view);
+    else rep_show(view);
+    return r;
 }
 
 /* ---- B page File menu (stock: Add 17, Remove 0x12a, Rename 0x129, Delete
@@ -633,7 +720,13 @@ void b_menu(void *menu,const char *label,unsigned id,int c) {
     MENU_ADD(menu,"Sort",B_MENU_SORT,c);
 }
 int b_event(uint8_t *view,const uint8_t *ev) {
-    if(*(const uint16_t *)ev!=2u || *(const uint16_t *)(ev+12)!=B_MENU_SORT)return B_STOCK_EVENT(view,ev);
+    unsigned id=*(const uint16_t *)(ev+12);
+    if(*(const uint16_t *)ev==2u && (id==REP_MINUS || id==REP_PLUS)) {
+        b_change(view,K_LAPS,id==REP_PLUS ? 1 : -1);
+        return 0;
+    }
+    if(*(const uint16_t *)ev==2u && id==REP_VALUE)return 0;
+    if(*(const uint16_t *)ev!=2u || id!=B_MENU_SORT)return B_STOCK_EVENT(view,ev);
     void *set=loop_transport_set();
     if(set) {
         PUT(set,SORT_ID,!GET(set,SORT_ID));

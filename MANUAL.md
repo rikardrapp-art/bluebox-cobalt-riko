@@ -580,9 +580,12 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
 - **B (Edit Configuration)** lists the takes per track. Clips stand indented
   under their file in their own colour (cyan), with where they play
   (`9:1-13:1`) and their laps (`x4`); while playing, what is heard is white.
-  With a row selected and the transport stopped, knob 1 sets the laps,
-  knob 2 moves the clip and knob 3 its end (by SNAP); knob 0 selects rows
-  as stock. On a recorded take the knobs turn it off and work on a clip of
+  With a row selected and the transport stopped, knob 1 moves its start
+  and knob 2 its end (the sound stays in place, more or less of the file
+  shows; a looping clip's start goes by whole laps), knob 3 moves the whole
+  clip (by SNAP); knob 0 selects rows as stock. **−** and **+** in the
+  button bar between File and Learn set the laps; the value between them
+  shows them (`x4`). On a recorded take the knobs turn it off and work on a clip of
   it. **File → Sort** switches the list between *Take* (clips under their
   file) and *Time* (flat, by start); it is saved with the project. Delete
   on a recorded take that clips still play only turns it off (row and file

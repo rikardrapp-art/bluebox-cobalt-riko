@@ -27,6 +27,7 @@ struct clip_store {uint32_t magic;char project[64];
      * heard on each track then (CLIP_NONE: none) */
     uint32_t b_view,b_page,b_last;uint16_t b_heard[CLIP_TRACKS];
     uint32_t k_asset,k_knob,k_time;                   /* B page knob turns: one UNDO */
+    uint32_t b_rep;                                   /* B page REP buttons (-, value, +), 0: not made */
     struct clip_piece board[CLIP_BOARD];struct clip_undo undo[CLIP_UNDO];
     char names[CLIP_NAMES][CLIP_NAME];};
 /* Unused since the pointer clips (kept so the EDIT page layout stays). */

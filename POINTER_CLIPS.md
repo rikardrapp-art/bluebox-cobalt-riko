@@ -202,3 +202,20 @@ använder står alltid i projektets tagningslista. Ingen egen Clean up i
 TOOLS behövs. Prova ändå på en kopia av ett projekt först på maskinen:
 spela in, klipp, stäng av originalet, kör rensningen, kontrollera att
 klippen spelar.
+
+## Steg 9: start, slut och flytta på rattarna, REP som knappar (klart i emulatorn)
+
+B-sidans rattar på vald tagning (transporten stoppad): 0 väljer rad (stock),
+1 **start**, 2 **slut**, 3 **flytta**. Start och slut flyttar kanten,
+ljudet ligger still: start läser filen längre in (`trackofs`) och går
+aldrig före filens början. På ett loopande klipp går start i hela varv, så
+varven ligger kvar på sina platser. En inspelad tagning blir först ett
+klipp, som förut.
+
+REP sitter i stockens knapprad (38 px hög, överst): File 0–64, **−**
+64–112, **xN** 112–176, **+** 176–224, Learn 224–320 (File och Learn
+smalnas av efter stockens layout, händelse 212). xN visar varven på vald
+tagning, tomt utan vald tagning. Tryck på samma knapp och tagning är ett
+UNDO-steg, liksom vridningar på samma ratt.
+
+Test: `tests/test_bpage.py` (34 kontroller).
