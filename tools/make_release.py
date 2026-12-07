@@ -221,11 +221,10 @@ add('EDIT layout in three rows',0x08130f20,branch(0x08130f20,0x08130e24),branch(
 add('EDIT button events pass the page buttons',0x0814b9fc,struct.pack('<I',0x0813041d),struct.pack('<I',lpu['edit_page_event']|1))
 add('EDIT knobs and refresh pass the page',0x0814ba00,struct.pack('<I',0x08130ed9),struct.pack('<I',lpu['edit_page_notify']|1))
 add('EDIT timeline draws markers, range and selected track',0x0814b950,struct.pack('<I',0x0812f721),struct.pack('<I',lpu['edit_timeline_draw']|1))
-add('EDIT timeline: edited tracks skip the clip box per take',0x081306be,branch(0x081306be,0x0812fe42),branch(0x081306be,lpu['edit_timeline_clip']))
-add('EDIT timeline: edited tracks show what they play',0x08130764,branch(0x08130764,0x0812fcf4),branch(0x08130764,lpu['edit_timeline_range']))
+add('EDIT timeline: the zoomed range',0x08130764,branch(0x08130764,0x0812fcf4),branch(0x08130764,lpu['edit_timeline_range']))
 add('EDIT timeline touch selects the track',0x0814b960,struct.pack('<I',0x0812f9a5),struct.pack('<I',lpu['edit_timeline_touch']|1))
-# Track edits (CLIP.md): COPY / CUT / PASTE / UNDO as segments added before
-# the stock resolver builds a track's play list (M4 payload clip4).
+# Pointer clips (POINTER_CLIPS.md): takes that play part of a file (built
+# before the stock resolver) and COPY / CUT / PASTE / UNDO on them (clip4).
 clipc=(ROOT/'build'/'clip4.bin').read_bytes()
 if len(clipc)>0x2000:raise ValueError('track edit code cave too large')
 clp={f[2]:int(f[0],16) for line in (ROOT/'build'/'clip4.symbols').read_text().splitlines() if len(f:=line.split())==3}

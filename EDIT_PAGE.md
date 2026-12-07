@@ -48,11 +48,11 @@ Spårningen står i `EDIT_SPARNING.md`, markers i `MARKERS.md`, loopen i
   sätter start/omfång när zoom är på. Touch räknar med samma fält.
 - Edit gäller **stockens valda spår** (mixern), markerat i tidslinjen.
 
-### Planerat: klipp som pekare (inte byggt)
+### Klipp som pekare (steg 1–2 byggda, se `POINTER_CLIPS.md`)
 
-Ersätter ändringslistan i `edits.bin` (`CLIP.md`). Varje klipp är en
-tagning i stock med två extra fält: källa (10 bitar) + loop-längd (22 bitar)
-i ett fält, och startpunkt i filen. CUT mitt i ett klipp ger två klipp, CUT
+Varje klipp är en tagning i stock med två extra fält: startpunkt i filen och
+loop-längd (med en flagga för pekarklipp); källan är filnamnet, som varje
+tagning har. CUT mitt i ett klipp ger två klipp, CUT
 som täcker ett klipp tar bort det, PASTE ger ett nytt klipp överst, CUT
 lägger också i klippbordet (CUT + PASTE = flytta). Inga WAV-filer skrivs;
 EXPORT (bland projektfunktionerna) skriver en kopia av projektet med riktiga

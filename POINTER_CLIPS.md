@@ -35,9 +35,40 @@ klippen få två växelvisa strömmar per fil.
 Test: `tests/test_clip_fields.py`. Kod: `src/clip_m4.c` (avsnittet
 "clip fields"), `src/clip_params.h`, krok i `tools/make_release.py`.
 
+## Steg 2: CUT, COPY, PASTE, UNDO på tagningarna (klart i emulatorn)
+
+Ersätter ändringslistan i `edits.bin` (borttagen). Valt spår, IN–OUT,
+transporten stoppad.
+
+- **COPY** sparar det som *hörs* på spåret mellan IN och OUT som bitar av
+  filer (filnamn, start i filen, längd). Varv av ett loopat klipp som börjar
+  på ett varv blir en loopad bit.
+- **CUT** gör COPY och tar sedan bort IN–OUT ur alla tagningar med Play på
+  spåret:
+  - tagning över hela området: slutet blir IN, och resten efter OUT blir ett
+    nytt klipp av samma fil, med samma tagningsnummer så att det ligger kvar
+    på samma lager;
+  - bara slutet eller början inne i området: tagningen kortas (början flyttas
+    med start i filen, så ljudet ligger kvar på sin plats);
+  - hela tagningen inne i området: den tas bort ur listan med stockens egen
+    funktion (`0x08126194`, stänger strömmen, filen ligger kvar);
+  - i ett loopat klipp: resten av ett varv blir en egen bit, sedan hela varv.
+- **PASTE** lägger varje bit som en ny tagning vid markören, med nästa
+  tagningsnummer (överst), pekarflagga och rätt start i filen. CUT + PASTE
+  flyttar.
+- **UNDO** återställer tagningarna som den senaste ändringen rörde (namn och
+  fält), och tar bort de som den skapade. Upp till 256 ändrade tagningar
+  bakåt, bara i RAM: historiken och klippbordet töms när ett annat projekt
+  laddas.
+- Efter varje ändring byggs spåren om, projektet markeras som ändrat och
+  stock sparar `assets.xml` (`0x08123454`), precis som efter en inspelning.
+- Nya tagningar tas från stocks lediga platser (tomt filnamn,
+  `0x08123218`), högst 1024 per projekt.
+
+Test: `tests/test_clip.py` (22 kontroller).
+
 ## Kommande steg
 
-2. CUT/COPY/PASTE som pekarklipp, ersätter `edits.bin`; UNDO återställer tagningslistan.
 3. B-sidan: position och ×N, pekarfärg, gruppering, highlight, rattar på valt klipp.
 4. REP och DUP.
 5. Skydd vid radering (Del, Clean up).

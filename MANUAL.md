@@ -567,13 +567,15 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
 - **A** on EDIT switches between page 1 and page 2.
 - Page 2 also has **COPY**, **CUT**, **PASTE** and **UNDO** for the selected
   track (choose it on the mixer; white lines on the timeline), stopped only:
-  COPY remembers the track and IN–OUT, CUT removes IN–OUT (a gap), PASTE
-  puts what the copied part plays (earlier pastes included) at the cursor on
-  top of what is there, UNDO takes back the last edit. Takes recorded later
-  play on top of earlier edits. The WAV files are not changed: up to 512
-  edits per project, kept in `edits.bin` in the project folder, saved at
-  every edit. Edit points crossfade over about 5 ms (stock playback), so
-  they do not click. The timeline shows edited tracks as they play.
+  COPY remembers what the track plays in IN–OUT, CUT removes IN–OUT and
+  keeps it for PASTE (CUT + PASTE moves), PASTE puts it at the cursor on top
+  of what is there, UNDO takes back the last edit (back to the project's
+  load). Edits change the takes themselves: a cut in the middle of a take
+  gives two clips, a cut over a whole take removes it from the list, a paste
+  is a new clip. A clip plays part of a file another take uses, so nothing
+  is written to the WAV files (the file stays until no clip uses it). Clips
+  are saved with the project like takes. Edit points crossfade over about
+  5 ms (stock playback), so they do not click.
 - The timeline shows the markers (small numbered yellow flags along the
   top, 1–8 from left to right), the IN–OUT range (cyan with
   LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;

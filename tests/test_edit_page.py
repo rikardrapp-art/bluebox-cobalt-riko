@@ -221,6 +221,7 @@ u.mem_write(APP+0x7408,b'\0');call(u,0x8120264,SET,0x180,0)
 def asset(i,track,start,end,take,play=1):
  a=APP+0xef8+i*20;call(u,0x8120202,a,8)
  for k,v in ((0x164,track),(0x166,start),(0x167,end),(0x169,take),(0x16d,play),(0x16e,i)):call(u,0x812028e,a,k,v)
+ nb=0x24016000+i*16;u.mem_write(nb,b'T%d.WAV\0'%i);w32(u,a+16,nb)   # its file name (a free take has none)
 asset(0,0,4*BAR,9*BAR,1);asset(1,0,5*BAR+BEAT,7*BAR,2);asset(2,1,0,20*BAR,3);asset(3,0,6*BAR,8*BAR,4,play=0)
 u.mem_write(SEL,struct.pack('<H',0));at(6*BAR+500);button(0x17d)
 check(struct.unpack('<qq',u.mem_read(IN,16))==(5*BAR+BEAT,7*BAR),'SEL: IN / OUT on the newest take heard at the cursor (take 2, exact edges 6:2-8:1); a take with Play off is skipped')

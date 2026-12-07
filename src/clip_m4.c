@@ -1,208 +1,70 @@
-/* Track edits: COPY, CUT, PASTE, UNDO on EDIT page 2 (CLIP.md). Own M4
- * payload (src/clip4.ld, 0x0809E000).
+/* Pointer clips (POINTER_CLIPS.md): takes that play a part of a file, and
+ * COPY, CUT, PASTE, UNDO on EDIT page 2. Own M4 payload (src/clip4.ld,
+ * 0x0809E000).
  *
- * Nothing is written to the WAV files. Stock builds each track's play list
- * in 0x08124030(session, &track): every take of the track (asset sets at
- * session+0xef8, 20 bytes each, 1024: Track ID 0x164, Start / End Time
- * 0x166 / 0x167 in ticks, take number 0x169, Play 0x16d) becomes a segment
- * {start, end, file offset, priority = take, asset} in the list at
- * session+0x740c (insert 0x08120114, at most 255); the resolver 0x0811fe7e
- * trims what lies under a newer take and orders the segments by start; each
- * segment goes to the M7 with its stream slot, where the player crossfades
- * from one segment to the next over 256 samples (0x08056e34 / 0x0805ce20:
- * two voices, linear gain ramps), so edit points do not click. The track's
- * lane (session + track*276 + 0x5f0c, count +0x5f10; 6-byte entries
- * {asset, slot, open, used}) maps assets to stream slots; entries left
- * unused at the end are dropped and their asset's Play set to 0.
+ * A take (asset set at session+0xef8, 20 bytes each, 1024: Track ID 0x164,
+ * Start / End Time 0x166 / 0x167 in ticks, take number 0x169, Play 0x16d,
+ * file name at +16) gets two fields: its start in the file (0x86) and a loop
+ * length with a pointer flag (0x87). Nothing is written to the WAV files:
+ * a cut or pasted clip is a take with the same file name as its source.
+ * Stock saves and reads the takes (assets.xml); this file only changes them.
  *
- * The call to the resolver (0x081241e4) comes here first. A track with no
- * edits builds as stock. Otherwise the list is rebuilt from the track's
- * layers, newest first (painter's order, everything disjoint):
- * - a take (priority take * 1024) plays its file;
- * - a CUT leaves silence;
- * - a PASTE plays what its source track sounded like when it was made (the
- *   source's layers below the paste), moved to its place.
- * Lane entries of an edited track's takes and of other tracks' takes are
- * kept (marked used), so stock never turns their Play off: UNDO only drops
- * the last operation and builds the track again.
- *
- * The list lives in SDRAM (struct clip_store, allocated with the EDIT page)
- * and in Projects/<project>/edits.bin, written on every change and when
- * the project is saved; read when a track is built for another project. */
+ * Play list: stock builds each track's list in 0x08124030(session, &track):
+ * every take becomes a segment {start, end, file offset, priority = take
+ * number, asset} (insert 0x08120114, at most 255); the resolver 0x0811fe7e
+ * trims what lies under a newer take; the M7 player crossfades 256 samples
+ * at each segment switch (0x08056e34). The track's lane (session +
+ * track*276 + 0x5f0c, count +0x5f10; 6-byte entries {asset, slot, open,
+ * used}) maps assets to stream slots (64 for the project, 0x08124004).
+ * The resolver call (0x081241e4) comes here first: a track whose takes use
+ * the clip fields or share a file builds from the takes, each from its start
+ * in its file, lap after lap when it loops; takes of one file on one track
+ * play through one stream. */
 #include "clip_params.h"
 #include "loop_params.h"
 #define SESSION ((uint8_t *)0x300173d0u)
 #define GET ((int (*)(void *,unsigned))0x08120235u)
+#define PUT ((void (*)(void *,unsigned,int))0x08120265u)
+#define SET_ADD ((void (*)(void *,unsigned,int))0x0812028fu)
+#define DEF_INT ((void (*)(void *,unsigned,unsigned,const char *,int,int,const char *))0x08134c8du)
 #define SEG_INSERT  ((void (*)(uint8_t *,const struct seg *))0x08120115u)
 #define SEG_CLEAR   ((void (*)(uint8_t *))0x0811fe73u)
 #define SEG_RESOLVE ((void (*)(uint8_t *))0x0811fe7fu)
 #define TRACK_BUILD ((void (*)(uint8_t *,const uint16_t *))0x08124031u)
 #define T_READ      ((void (*)(uint8_t *,struct transport *))0x08122419u)
 #define PROJECT_NAME ((void (*)(uint8_t *,char *))0x08122459u)
-#define PROJECT_DIR  ((void (*)(char *,unsigned,const char *))0x0811f0e1u)
-#define PATH_JOIN    ((void (*)(char *,void *,const char *,const char *))0x081024e5u)
-#define F_OPEN  ((int (*)(void *,const char *,unsigned))0x0811a191u)
-#define F_READ  ((int (*)(void *,void *,unsigned,unsigned *))0x0811a4adu)
-#define F_WRITE ((int (*)(void *,const void *,unsigned,unsigned *))0x0811a64du)
-#define F_CLOSE ((int (*)(void *))0x0811a9bdu)
-#define FIL_PTR (*(void **)0x3001eb38u)   /* stock XML file helper's FIL */
-#define PATH_OBJ ((void *)0x30001f78u)
+/* first free take (empty name): copies the name, sets the track; 0: full */
+#define TAKE_NEW    ((int (*)(uint8_t *,const char *,const uint16_t *,uint32_t *))0x08123219u)
+/* stock: drop a take from the lanes (closing its stream), clear it, save
+ * assets.xml, tell the UI, build its track again; the file stays */
+#define TAKE_DROP   ((void (*)(uint8_t *,const uint32_t *))0x08126195u)
+#define NAME_SET    ((void (*)(void *,const char *))0x0810526du)
+#define ASSETS_SAVE ((void (*)(uint8_t *))0x08123455u)
 #define ASSETS 1024u
 #define ASSET(i) (SESSION+0xef8u+(i)*20u)
 #define TAKES   (SESSION+0xee8u)           /* take counter 0x165 */
 #define LANE(t)   (*(uint8_t **)(SESSION+(t)*276u+0x5f0cu))
 #define LANE_N(t) (*(uint16_t *)(SESSION+(t)*276u+0x5f10u))
-#define LANE_MAX 254u
 #define A_TRACK 0x164u
 #define A_START 0x166u
 #define A_END   0x167u
 #define A_TAKE  0x169u
 #define A_PLAY  0x16du
-#define TOP     0x7fffffff
-#define DEPTH   8
 #define SELECTED (*(volatile uint16_t *)(SESSION+0x7398u))
 #define PLAYING (SESSION[0x7408])
 #define RECORDING (SESSION[0x73d7])
-#define SET_ADD ((void (*)(void *,unsigned,int))0x0812028fu)
-#define DEF_INT ((void (*)(void *,unsigned,unsigned,const char *,int,int,const char *))0x08134c8du)
 #define SEG_MAX 255u
 struct seg {int64_t start,end,offset;int32_t prio,asset,extra,pad;};
 _Static_assert(sizeof(struct seg)==40,"stock segment");
 struct transport {int64_t cursor,play_from,in,out;uint8_t play_on,in_on,out_on,pad[5];};
 
-static struct clip_store *store(void) {
-    uint32_t b=LOOP_LINE->ui_button;
-    if(!b)return 0;
-    struct clip_store *s=((struct edit_state *)(b+EDIT_BUTTONS*EDIT_BUTTON_BYTES))->store;
-    return s && s->magic==CLIP_MAGIC ? s : 0;
-}
-
-/* ---- file ---- */
 static int same(const char *a,const char *b) {
     unsigned i=0;
     for(;a[i] && a[i]==b[i];i++);
     return a[i]==b[i];
 }
-static void set_project(struct clip_store *s,const char *name) {
-    unsigned i=0;
-    for(;i<sizeof s->project-1u && name[i];i++)s->project[i]=name[i];
-    s->project[i]=0;
-}
-/* Projects/<name>/edits.bin for the loaded project; 0 without a name. */
-static int edits_path(char *path,char *name) {
-    name[0]=0;
-    PROJECT_NAME(SESSION,name);
-    if(!name[0])return 0;
-    char dir[256];
-    PROJECT_DIR(dir,0,name);
-    PATH_JOIN(path,PATH_OBJ,dir,CLIP_FILE);
-    return 1;
-}
-static void store_save(struct clip_store *s) {
-    char path[256],name[256];
-    void *f=FIL_PTR;
-    if(!f || !edits_path(path,name))return;
-    if(F_OPEN(f,path,0x0au))return;                 /* create always, write */
-    unsigned bw=0;
-    uint32_t head[2]={CLIP_MAGIC,s->n};
-    F_WRITE(f,head,sizeof head,&bw);
-    if(s->n)F_WRITE(f,s->op,s->n*sizeof(struct clip_op),&bw);
-    F_CLOSE(f);
-    set_project(s,name);
-}
-/* The list of the loaded project: read again when the project changed. */
-static struct clip_store *ops(void) {
-    struct clip_store *s=store();
-    if(!s)return 0;
-    char path[256],name[256];
-    if(!edits_path(path,name) || same(name,s->project))return s;
-    s->n=0;
-    for(unsigned t=0;t<CLIP_TRACKS;t++)s->view_n[t]=CLIP_STOCK;
-    set_project(s,name);
-    void *f=FIL_PTR;
-    if(!f || F_OPEN(f,path,0x01u))return s;          /* no file: no edits */
-    uint32_t head[2]={0,0};
-    unsigned br=0;
-    if(!F_READ(f,head,sizeof head,&br) && br==sizeof head && head[0]==CLIP_MAGIC && head[1]<=CLIP_MAX) {
-        br=0;
-        F_READ(f,s->op,head[1]*sizeof(struct clip_op),&br);
-        s->n=br/sizeof(struct clip_op);
-    }
-    F_CLOSE(f);
-    return s;
-}
-/* Project saved (pc_m4.c, after stock): a Save As keeps the edits. */
-void clip_project_saved(void) {
-    struct clip_store *s=store();
-    char path[256],name[256];
-    if(s && edits_path(path,name) && !same(name,s->project))store_save(s);
-}
 
-/* ---- play list ---- */
-static void add_seg(uint8_t *list,int64_t start,int64_t end,int64_t offset,int32_t asset) {
-    if(end<=start)return;
-    struct seg s={start,end,offset,1,asset,0,0};
-    SEG_INSERT(list,&s);
-}
-static uint8_t *lane_entry(unsigned t,unsigned asset) {
-    uint8_t *e=LANE(t);
-    unsigned n=LANE_N(t);
-    if(!e)return 0;
-    for(unsigned i=0;i<n;i++)
-        if(*(uint16_t *)(e+6u*i)==asset)return e+6u*i;
-    if(n>=LANE_MAX)return 0;
-    e+=6u*n;
-    *(uint16_t *)e=(uint16_t)asset;*(uint16_t *)(e+2)=0xffffu;e[4]=0;e[5]=0;
-    LANE_N(t)=(uint16_t)(n+1u);
-    return e;
-}
-/* A take of track t that can play: Play on, ended. */
-static int take(unsigned i,unsigned t,int64_t *start,int64_t *end,int32_t *prio) {
-    uint8_t *a=ASSET(i);
-    if((unsigned)GET(a,A_TRACK)!=t || !GET(a,A_PLAY))return 0;
-    *start=GET(a,A_START);*end=GET(a,A_END);
-    *prio=((GET(a,A_TAKE)&0xfffff)+1)*1024;
-    return *end>*start;
-}
-static void op_span(const struct clip_op *o,int64_t *s,int64_t *e) {
-    *s=o->kind==CLIP_PASTE ? o->at : o->in;
-    *e=*s+(o->out-o->in);
-}
-/* What track tr sounds like between a and b (its layers below limit),
- * played on track t moved by shift. Newest layer first; the rest of the
- * window goes to the layers under it. */
-static void visible(uint8_t *list,const struct clip_store *s,unsigned tr,int32_t limit,
-                    int64_t a,int64_t b,int64_t shift,unsigned t,int depth) {
-    while(a<b) {
-        int32_t best=-1;int64_t bs=0,be=0;int kind=0;unsigned idx=0;
-        for(unsigned i=0;i<ASSETS;i++) {
-            int64_t x,y;int32_t p;
-            if(!take(i,tr,&x,&y,&p) || p>=limit || p<=best || x>=b || y<=a)continue;
-            best=p;bs=x;be=y;kind=0;idx=i;
-        }
-        for(unsigned k=0;s && k<s->n;k++) {
-            const struct clip_op *o=&s->op[k];
-            int64_t x,y;
-            if(o->track!=tr || o->prio>=limit || o->prio<=best)continue;
-            op_span(o,&x,&y);
-            if(x>=b || y<=a)continue;
-            best=o->prio;bs=x;be=y;kind=(int)o->kind;idx=k;
-        }
-        if(best<0)return;
-        int64_t x=bs>a ? bs : a,y=be<b ? be : b;
-        visible(list,s,tr,limit,a,x,shift,t,depth);     /* before the layer */
-        if(kind==0) {
-            if(tr==t || lane_entry(t,idx))add_seg(list,x+shift,y+shift,x-bs,(int32_t)idx);
-        } else if(kind==(int)CLIP_PASTE && depth<DEPTH) {
-            const struct clip_op *o=&s->op[idx];
-            if(o->src<CLIP_TRACKS)
-                visible(list,s,o->src,o->prio,x-o->at+o->in,y-o->at+o->in,shift+o->at-o->in,t,depth+1);
-        }
-        a=y;                                            /* after the layer */
-    }
-}
-
-/* ---- clip fields (step 1 of the pointer clips, CLIP.md) ---- */
+/* ---- clip fields ---- */
 /* Definitions with their assets.xml keys (from loop_defs, pc_m4.c). */
 void clip_defs(void *table) {
     DEF_INT(table,CLIP_ID_OFS,1,"Clip:",0,0x3fffffff,"trackofs");
@@ -221,16 +83,28 @@ __attribute__((naked)) void clip_take_defaults_shim(void) {
     __asm volatile("mov r0,r4\nbl clip_take_defaults\nldr r0,=0x08120539\nbx r0");  /* r4: set; r5: type */
 }
 static const char *file_of(unsigned i) {return *(const char *const *)(ASSET(i)+16u);}
-static int same_file(unsigned a,unsigned b) {
-    const char *x=file_of(a),*y=file_of(b);
-    return x && y && x[0] && same(x,y);
+static int used(unsigned i) {const char *n=file_of(i);return n && n[0];}
+static int same_file(unsigned a,unsigned b) {return used(a) && used(b) && same(file_of(a),file_of(b));}
+static int32_t loop_of(unsigned i) {return (int32_t)((uint32_t)GET(ASSET(i),CLIP_ID_LOOP)&CLIP_LOOP_LEN);}
+/* A take of track t that can play: a file, Play on, ended. */
+static int take(unsigned i,unsigned t,int32_t *start,int32_t *end) {
+    uint8_t *a=ASSET(i);
+    if(!used(i) || (unsigned)GET(a,A_TRACK)!=t || !GET(a,A_PLAY))return 0;
+    *start=GET(a,A_START);*end=GET(a,A_END);
+    return *end>*start;
 }
-/* The take that opens the file for track t: the first one with Play on and
- * the same file, so clips of one file on one track share a stream. */
+/* The take that opens the file for track t: one with an open stream on the
+ * track if there is one, else the first; clips of one file share it. */
 static unsigned file_owner(unsigned i,unsigned t) {
+    uint8_t *e=LANE(t);
+    for(unsigned k=0;e && k<LANE_N(t);k++) {
+        unsigned a=*(uint16_t *)(e+6u*k);
+        int32_t s,x;
+        if(a<ASSETS && e[6u*k+4u] && take(a,t,&s,&x) && same_file(i,a))return a;
+    }
     for(unsigned j=0;j<i;j++) {
-        int64_t s,e;int32_t p;
-        if(take(j,t,&s,&e,&p) && same_file(i,j))return j;
+        int32_t s,x;
+        if(take(j,t,&s,&x) && same_file(i,j))return j;
     }
     return i;
 }
@@ -238,29 +112,26 @@ static unsigned file_owner(unsigned i,unsigned t) {
  * loop, or a file another take on the track plays. */
 static int clipped(unsigned t) {
     for(unsigned i=0;i<ASSETS;i++) {
-        int64_t s,e;int32_t p;
-        if(!take(i,t,&s,&e,&p))continue;
-        if(GET(ASSET(i),CLIP_ID_OFS) || (GET(ASSET(i),CLIP_ID_LOOP)&CLIP_LOOP_LEN) || file_owner(i,t)!=i)return 1;
+        int32_t s,e;
+        if(!take(i,t,&s,&e))continue;
+        if(GET(ASSET(i),CLIP_ID_OFS) || loop_of(i) || file_owner(i,t)!=i)return 1;
     }
     return 0;
 }
-/* The play list from the clips: each take from its start in its file,
- * lap after lap when it loops, priority = take number as stock; segments
- * name the file's owner take. Then the lane entries of the other takes of a
- * shared file are dropped before stock opens streams for them (not yet
- * open: no stream to free, and Play stays on). */
+/* The play list from the clips; segments name the file's owner take. Then
+ * the lane entries of the other takes of a shared file are dropped before
+ * stock opens streams for them (not open: no stream to free; Play stays). */
 static void clip_list(uint8_t *list,unsigned t) {
     SEG_CLEAR(list);
     unsigned n=0;
     for(unsigned i=0;i<ASSETS;i++) {
-        int64_t s,e;int32_t p;
-        if(!take(i,t,&s,&e,&p))continue;
-        int64_t ofs=GET(ASSET(i),CLIP_ID_OFS);
-        int64_t len=(uint32_t)GET(ASSET(i),CLIP_ID_LOOP)&CLIP_LOOP_LEN;
+        int32_t s,e;
+        if(!take(i,t,&s,&e))continue;
+        int32_t ofs=GET(ASSET(i),CLIP_ID_OFS),len=loop_of(i);
         unsigned own=file_owner(i,t);
-        for(int64_t a=s;a<e && n<SEG_MAX;n++) {
-            int64_t b=len && a+len<e ? a+len : e;
-            struct seg g={a,b,ofs,(int32_t)(GET(ASSET(i),A_TAKE)&0xfffff),(int32_t)own,0,0};
+        for(int32_t a=s;a<e && n<SEG_MAX;n++) {
+            int32_t b=len && a+len<e ? a+len : e;
+            struct seg g={a,b,ofs,GET(ASSET(i),A_TAKE)&0xfffff,(int32_t)own,0,0};
             SEG_INSERT(list,&g);
             a=b;
         }
@@ -276,92 +147,241 @@ static void clip_list(uint8_t *list,unsigned t) {
     }
     if(e)LANE_N(t)=(uint16_t)k;
 }
-
 void clip_resolve(uint8_t *list,const uint16_t *track) {
     unsigned t=*track;
-    struct clip_store *s=t<CLIP_TRACKS ? ops() : 0;
-    int edited=0;
-    for(unsigned k=0;s && k<s->n;k++)if(s->op[k].track==t)edited=1;
-    if(edited) {
-        SEG_CLEAR(list);
-        visible(list,s,t,TOP,0,0x3fffffff,0,t,0);
-    }
-    int clip=!edited && t<CLIP_TRACKS && clipped(t);
+    int clip=t<CLIP_TRACKS && clipped(t);
     if(clip)clip_list(list,t);
     SEG_RESOLVE(list);
-    if(t>=CLIP_TRACKS)return;
-    if(s) {                         /* what the timeline shows for this track */
-        unsigned n=0;
-        if(edited) {
-            struct seg *segs=*(struct seg **)list;
-            const int16_t *idx=(const int16_t *)(list+4);
-            int32_t used=*(const int32_t *)(list+0x208);
-            for(int32_t r=0;r<used;r++) {
-                const struct seg *g=&segs[idx[r]];
-                int32_t a=(int32_t)g->start,b=(int32_t)g->end;
-                if(n && s->view[t][n-1u].end==a)s->view[t][n-1u].end=b;
-                else if(n<CLIP_VIEW){s->view[t][n].start=a;s->view[t][n].end=b;n++;}
-            }
-        }
-        s->view_n[t]=(uint16_t)(edited ? n : CLIP_STOCK);
-    }
-    /* Keep the lane entries of this track's takes once it is edited or has
-     * clips (a take sharing a file whose stream is already open), and
-     * of other tracks' takes (left by a paste, also after its UNDO): stock
-     * would turn their Play off. A slot stays until the project loads. */
+    /* With clips, keep every lane entry of the track: stock would turn Play
+     * off for a take whose stream the list no longer uses (a clip's owner
+     * changed). A slot stays until the track is built without it. */
     uint8_t *e=LANE(t);
-    for(unsigned i=0;e && i<LANE_N(t);i++) {
-        unsigned asset=*(uint16_t *)(e+6u*i);
-        if(asset<ASSETS && (edited || clip || (unsigned)GET(ASSET(asset),A_TRACK)!=t))e[6u*i+5u]=1;
-    }
+    for(unsigned i=0;clip && e && i<LANE_N(t);i++)e[6u*i+5u]=1;
 }
 __attribute__((naked)) void clip_resolve_shim(void) {
     __asm volatile("mov r1,r5\nb clip_resolve");      /* r5: &track (0x08124030) */
 }
 
-static void rebuild(unsigned t) {
-    uint16_t tr=(uint16_t)t;
-    TRACK_BUILD(SESSION,&tr);
+/* ---- edits ---- */
+static struct clip_store *store(void) {
+    uint32_t b=LOOP_LINE->ui_button;
+    if(!b)return 0;
+    struct clip_store *s=((struct edit_state *)(b+EDIT_BUTTONS*EDIT_BUTTON_BYTES))->store;
+    if(!s || s->magic!=CLIP_MAGIC)return 0;
+    char name[256];
+    name[0]=0;
+    PROJECT_NAME(SESSION,name);
+    if(!same(name,s->project)) {                   /* another project: start over */
+        unsigned i=0;
+        for(;i<sizeof s->project-1u && name[i];i++)s->project[i]=name[i];
+        s->project[i]=0;
+        s->board_n=0;s->undo_n=0;s->names_n=0;
+    }
+    return s;
 }
-static int32_t clamp(int64_t v) {
-    return v<0 ? 0 : v>0x3fffffff ? 0x3fffffff : (int32_t)v;
+/* The pool index of a file name; CLIP_NONE when the pool is full. */
+static unsigned name_of(struct clip_store *s,const char *n) {
+    for(unsigned i=0;i<s->names_n;i++)if(same(s->names[i],n))return i;
+    if(s->names_n>=CLIP_NAMES)return CLIP_NONE;
+    unsigned i=0;
+    for(;i<CLIP_NAME-1u && n[i];i++)s->names[s->names_n][i]=n[i];
+    s->names[s->names_n][i]=0;
+    return n[i] ? CLIP_NONE : s->names_n++;    /* longer names are not kept */
+}
+/* Remember take i as it is now, for UNDO of the current edit. */
+static int remember(struct clip_store *s,unsigned i,int made) {
+    if(s->undo_n>=CLIP_UNDO) {                     /* drop the oldest edit */
+        uint32_t g=s->undo[0].group;
+        unsigned k=0;
+        while(k<s->undo_n && s->undo[k].group==g)k++;
+        if(k>=s->undo_n)return 0;                  /* one edit fills it all */
+        for(unsigned j=k;j<s->undo_n;j++)s->undo[j-k]=s->undo[j];
+        s->undo_n-=k;
+    }
+    uint8_t *a=ASSET(i);
+    struct clip_undo u={(uint16_t)i,CLIP_NONE,s->group,GET(a,A_TRACK),GET(a,A_START),GET(a,A_END),
+        GET(a,A_TAKE),GET(a,A_PLAY),GET(a,CLIP_ID_OFS),GET(a,CLIP_ID_LOOP)};
+    if(!made && (u.name=(uint16_t)name_of(s,file_of(i)))==CLIP_NONE)return 0;
+    s->undo[s->undo_n++]=u;
+    if(u.track>=0 && (unsigned)u.track<CLIP_TRACKS)s->touched|=1u<<u.track;
+    return 1;
+}
+static void fields(unsigned i,int32_t start,int32_t end,int32_t ofs,int32_t loop) {
+    uint8_t *a=ASSET(i);
+    PUT(a,A_START,start);PUT(a,A_END,end);PUT(a,CLIP_ID_OFS,ofs);PUT(a,CLIP_ID_LOOP,loop);
+}
+/* A new take on track t playing file name from ofs; CLIP_NONE if none free. */
+static unsigned make(struct clip_store *s,const char *name,unsigned t,int32_t take_no,
+                     int32_t start,int32_t end,int32_t ofs,int32_t loop) {
+    uint16_t tr=(uint16_t)t;
+    uint32_t i=CLIP_NONE;
+    if(end<=start || !TAKE_NEW(SESSION,name,&tr,&i) || i>=ASSETS)return CLIP_NONE;
+    uint8_t *a=ASSET(i);
+    PUT(a,A_TAKE,take_no);PUT(a,A_PLAY,1);
+    fields(i,start,end,ofs,(int32_t)CLIP_POINTER|loop);
+    if(!remember(s,i,1)) {                         /* no room to undo it */
+        TAKE_DROP(SESSION,&i);
+        return CLIP_NONE;
+    }
+    s->touched|=1u<<t;
+    return i;
+}
+/* Where take i plays its file at position p (inside the take). */
+static int32_t file_at(unsigned i,int32_t p) {
+    int32_t s=GET(ASSET(i),A_START),len=loop_of(i);
+    return GET(ASSET(i),CLIP_ID_OFS)+(len ? (p-s)%len : p-s);
+}
+/* The newest take of track t heard at p; -1 if none. *until: where it stops
+ * being heard (its end or lap, or a newer take starting). */
+static int heard_at(unsigned t,int32_t p,int32_t *until) {
+    int best=-1,bt=-1;
+    for(unsigned i=0;i<ASSETS;i++) {
+        int32_t s,e;
+        if(!take(i,t,&s,&e) || p<s || p>=e)continue;
+        int n=GET(ASSET(i),A_TAKE)&0xfffff;
+        if(n>bt){bt=n;best=(int)i;}
+    }
+    int32_t u=0x3fffffff;
+    for(unsigned i=0;i<ASSETS;i++) {
+        int32_t s,e;
+        if(!take(i,t,&s,&e) || e<=p)continue;
+        if(s>p && s<u && (best<0 || (GET(ASSET(i),A_TAKE)&0xfffff)>bt))u=s;   /* newer on top, or the next one */
+    }
+    if(best>=0) {
+        int32_t e=GET(ASSET(best),A_END),len=loop_of((unsigned)best);
+        if(e<u)u=e;
+        if(len) {
+            int32_t lap=p+len-(p-GET(ASSET(best),A_START))%len;
+            if(lap<u)u=lap;
+        }
+    }
+    *until=u;
+    return best;
+}
+/* The clipboard: what track t plays between a and b. Laps of a looping
+ * clip that start on a lap stay one looping piece. */
+static int copy(struct clip_store *s,unsigned t,int32_t a,int32_t b) {
+    s->board_n=0;
+    for(int32_t p=a;p<b;) {
+        int32_t u;
+        int i=heard_at(t,p,&u);
+        if(u>b)u=b;
+        if(i<0){p=u;continue;}
+        int32_t len=loop_of((unsigned)i),loop=0;
+        if(len && (p-GET(ASSET(i),A_START))%len==0) {         /* on a lap: as far as it is heard */
+            int32_t e=GET(ASSET(i),A_END),q=p;
+            while(q<e && q<b) {
+                int32_t v;
+                if(heard_at(t,q,&v)!=i)break;
+                q=v<b ? v : b;
+            }
+            if(q-p>len){u=q;loop=len;}
+        }
+        unsigned name=name_of(s,file_of((unsigned)i));
+        if(name==CLIP_NONE || s->board_n>=CLIP_BOARD)return 0;
+        struct clip_piece *x=s->board_n ? &s->board[s->board_n-1u] : 0;
+        int32_t ofs=file_at((unsigned)i,p);
+        if(x && !loop && !x->loop && x->name==name && x->at+x->len==p-a && x->ofs+x->len==ofs)x->len+=u-p;
+        else s->board[s->board_n++]=(struct clip_piece){p-a,u-p,ofs,loop,(uint16_t)name,0};
+        p=u;
+    }
+    return 1;
+}
+/* CUT: takes of track t lose a..b; a take across it splits in two, a take
+ * inside goes. A part after b keeps its place in the file (and its laps:
+ * a part lap first, then the rest looping). */
+static void cut(struct clip_store *s,unsigned t,int32_t a,int32_t b) {
+    for(unsigned i=0;i<ASSETS;i++) {
+        int32_t st,e;
+        if(!take(i,t,&st,&e) || e<=a || st>=b)continue;
+        if(!remember(s,i,0))return;
+        int32_t ofs=GET(ASSET(i),CLIP_ID_OFS),len=loop_of(i),flag=GET(ASSET(i),CLIP_ID_LOOP)&(int32_t)CLIP_POINTER;
+        int32_t no=GET(ASSET(i),A_TAKE);
+        const char *name=s->names[s->undo[s->undo_n-1u].name];
+        if(e>b) {                                   /* the part after b */
+            int32_t part=len && (b-st)%len ? len-(b-st)%len : 0;   /* the rest of a lap */
+            int32_t e1=part && b+part<e ? b+part : e;
+            int32_t o1=file_at(i,b),l1=part ? 0 : len;
+            if(st<a) {
+                if(make(s,name,t,no,b,e1,o1,l1)==CLIP_NONE)return;
+                PUT(ASSET(i),A_END,a);
+            } else fields(i,b,e1,o1,flag|l1);
+            if(e1<e && make(s,name,t,no,e1,e,ofs,len)==CLIP_NONE)return;   /* the laps after it */
+        } else if(st<a)PUT(ASSET(i),A_END,a);       /* the part before a */
+        else {
+            uint32_t k=i;
+            TAKE_DROP(SESSION,&k);                  /* all of it */
+        }
+    }
+}
+/* PASTE at p: one new take per piece, all with the next take number, so
+ * they play on top. */
+static void paste(struct clip_store *s,unsigned t,int32_t p) {
+    int32_t no=GET(TAKES,0x165);
+    PUT(TAKES,0x165,no+1);
+    for(unsigned k=0;k<s->board_n;k++) {
+        const struct clip_piece *x=&s->board[k];
+        if(make(s,s->names[x->name],t,no,p+x->at,p+x->at+x->len,x->ofs,x->loop)==CLIP_NONE)return;
+    }
+}
+/* UNDO: the takes of the last edit as they were, newest change first. */
+static int undo(struct clip_store *s) {
+    if(!s->undo_n)return 0;
+    uint32_t g=s->undo[s->undo_n-1u].group;
+    while(s->undo_n && s->undo[s->undo_n-1u].group==g) {
+        struct clip_undo *u=&s->undo[--s->undo_n];
+        uint32_t i=u->asset;
+        if(u->track>=0 && (unsigned)u->track<CLIP_TRACKS)s->touched|=1u<<u->track;
+        if(i<ASSETS && used(i) && (unsigned)GET(ASSET(i),A_TRACK)<CLIP_TRACKS)s->touched|=1u<<GET(ASSET(i),A_TRACK);
+        if(u->name==CLIP_NONE) {                   /* the edit made it */
+            if(i<ASSETS && used(i))TAKE_DROP(SESSION,&i);
+            continue;
+        }
+        if(i>=ASSETS || used(i)) {
+            if(i<ASSETS && same(file_of(i),s->names[u->name]))goto put;   /* still there */
+            uint16_t tr=(uint16_t)u->track;           /* its place was taken: a new one */
+            if(!TAKE_NEW(SESSION,s->names[u->name],&tr,&i) || i>=ASSETS)continue;
+        } else {
+            NAME_SET(ASSET(i)+16u,s->names[u->name]);
+        }
+    put:
+        PUT(ASSET(i),A_TRACK,u->track);PUT(ASSET(i),A_TAKE,u->take);PUT(ASSET(i),A_PLAY,u->play);
+        fields(i,u->start,u->end,u->ofs,u->loop);
+    }
+    return 1;
 }
 /* EDIT page 2 buttons (edit_page_m4.c). On the selected track, with the
  * transport stopped. Returns 1 when something changed. */
-int clip_button(unsigned which,struct clip_copy *cb) {
+int clip_button(unsigned which,struct clip_copy *unused) {
+    (void)unused;
     if(PLAYING || RECORDING)return 0;
-    struct clip_store *s=ops();
+    struct clip_store *s=store();
     if(!s)return 0;
-    if(which==CLIP_B_UNDO) {
-        if(!s->n)return 0;
-        unsigned t=s->op[--s->n].track;
-        store_save(s);
-        rebuild(t);
-        return 1;
-    }
     unsigned t=SELECTED;
-    if(t>=CLIP_TRACKS)return 0;
     struct transport tr;
     uint8_t *p=(uint8_t *)&tr;
     for(unsigned i=0;i<sizeof tr;i++)p[i]=0;
     T_READ(SESSION,&tr);
-    if(which==CLIP_B_COPY) {
-        if(tr.out<=tr.in)return 0;
-        cb->valid=1;cb->track=t;cb->in=tr.in;cb->out=tr.out;
-        return 1;
+    int32_t a=tr.in<0 ? 0 : tr.in>0x3fffffff ? 0x3fffffff : (int32_t)tr.in;
+    int32_t b=tr.out<0 ? 0 : tr.out>0x3fffffff ? 0x3fffffff : (int32_t)tr.out;
+    int32_t at=tr.cursor<0 ? 0 : tr.cursor>0x3fffffff ? 0x3fffffff : (int32_t)tr.cursor;
+    s->touched=0;
+    s->group++;
+    int done=0;
+    if(which==CLIP_B_UNDO)done=undo(s);
+    else if(t<CLIP_TRACKS) {
+        if(which==CLIP_B_COPY)return b>a && copy(s,t,a,b) && s->board_n;
+        if(which==CLIP_B_CUT && b>a && copy(s,t,a,b)){cut(s,t,a,b);done=1;}
+        if(which==CLIP_B_PASTE && s->board_n){paste(s,t,at);done=1;}
     }
-    if(s->n>=CLIP_MAX)return 0;
-    struct clip_op o={CLIP_CUT,(uint8_t)t,(uint8_t)t,0,clamp(tr.in),clamp(tr.out),clamp(tr.in),0};
-    if(which==CLIP_B_PASTE) {
-        if(!cb->valid || cb->track>=CLIP_TRACKS || cb->out<=cb->in)return 0;
-        o.kind=CLIP_PASTE;o.src=(uint8_t)cb->track;o.in=clamp(cb->in);o.out=clamp(cb->out);o.at=clamp(tr.cursor);
-    } else if(which!=CLIP_B_CUT || tr.out<=tr.in)return 0;
-    /* under the next take ((take counter + 1) * 1024), after earlier edits */
-    int32_t base=((GET(TAKES,0x165)&0xfffff)+1)*1024-1000;
-    o.prio=base;
-    if(s->n && s->op[s->n-1u].prio>=base && s->op[s->n-1u].prio<base+999)o.prio=s->op[s->n-1u].prio+1;
-    s->op[s->n++]=o;
-    store_save(s);
-    rebuild(t);
-    return 1;
+    for(unsigned k=0;k<CLIP_TRACKS;k++)
+        if(s->touched>>k&1u) {
+            uint16_t x=(uint16_t)k;
+            TRACK_BUILD(SESSION,&x);
+        }
+    if(done) {
+        SESSION[0x73a1]=1;                          /* project changed */
+        ASSETS_SAVE(SESSION);                       /* as stock after a take */
+    }
+    return done;
 }

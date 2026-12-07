@@ -47,7 +47,7 @@
  *   [ UNDO ]   ┃  [COPY] [ CUT ] [PASTE]
  *   [  <   ]   [   MARK   ]     [   >   ]
  *
- * COPY, CUT, PASTE and UNDO act on the selected track (clip_m4.c, CLIP.md).
+ * COPY, CUT, PASTE and UNDO act on the selected track (clip_m4.c, POINTER_CLIPS.md).
  *
  * SNAP (Bar, 1/4, 1/8, 1/16, Off; project setting 0x180) is the grid of
  * both pages (knobs, taps, MARK); tap it to step it. Off: exact, knobs step
@@ -105,34 +105,15 @@ static struct edit_state *state(void) {
     uint8_t *b=button(0);
     return b ? (struct edit_state *)(b+B_COUNT*BUTTON_BYTES) : 0;
 }
-/* The timeline shows what an edited track plays (CLIP.md): stock adds one
- * clip box per take (0x0812fe42(timeline, row, &start, &end) from the EDIT
- * refresh 0x081305cc, row = track); for an edited track those calls are
- * skipped and its pieces are added before the refresh sets the range. */
+/* The timeline: stock adds one clip box per take (clips are takes,
+ * POINTER_CLIPS.md); the range is set here for the zoom. */
 #define EDIT_REFRESH ((void (*)(uint8_t *))0x081305cdu)
-#define TL_ADD_CLIP  ((void (*)(uint8_t *,int,const int64_t *,const int64_t *))0x0812fe43u)
 #define TL_SET_RANGE ((void (*)(uint8_t *,const int64_t *,const int64_t *))0x0812fcf5u)
-static const struct clip_store *edits(void) {
-    struct edit_state *s=state();
-    const struct clip_store *c=s ? s->store : 0;
-    return c && c->magic==CLIP_MAGIC ? c : 0;
-}
-void edit_timeline_clip(uint8_t *tl,int row,const int64_t *start,const int64_t *end) {
-    const struct clip_store *c=edits();
-    if(c && (unsigned)row<CLIP_TRACKS && c->view_n[row]!=CLIP_STOCK)return;
-    TL_ADD_CLIP(tl,row,start,end);
-}
 static int64_t clamp_tick(int64_t v) {return v<0 ? 0 : v>0x3fffffff ? 0x3fffffff : v;}
 /* Zoom levels in bars (0: the whole song, the stock range). */
 #define ZOOMS 6u
 static const uint8_t zoom_bars[ZOOMS]={0,64,32,16,8,4};
 void edit_timeline_range(uint8_t *tl,const int64_t *start,const int64_t *span) {
-    const struct clip_store *c=edits();
-    for(unsigned t=0;c && t<CLIP_TRACKS;t++)
-        for(unsigned i=0;c->view_n[t]!=CLIP_STOCK && i<c->view_n[t];i++) {
-            int64_t a=c->view[t][i].start,b=c->view[t][i].end;
-            TL_ADD_CLIP(tl,(int)t,&a,&b);
-        }
     struct edit_state *s=state();
     unsigned z=s && s->zoom<ZOOMS ? s->zoom : 0u;
     if(!z){TL_SET_RANGE(tl,start,span);return;}
@@ -228,8 +209,7 @@ void *edit_page_build(uint8_t *view) {
     struct edit_state *s=(struct edit_state *)(b+B_COUNT*BUTTON_BYTES);
     struct clip_store *cs=(struct clip_store *)ALLOC(sizeof(struct clip_store),1);   /* SDRAM */
     if(cs) {
-        cs->magic=CLIP_MAGIC;cs->n=0;cs->project[0]=0;
-        for(unsigned t=0;t<CLIP_TRACKS;t++)cs->view_n[t]=CLIP_STOCK;
+        cs->magic=CLIP_MAGIC;cs->project[0]=0;cs->board_n=cs->group=cs->undo_n=cs->names_n=cs->touched=0;
         s->store=cs;
     }
     const char *pt=(const char *)(view+COL_PLAY+G_TITLE+0x31);
@@ -280,25 +260,19 @@ void edit_page_layout(uint8_t *view) {
 }
 
 /* SEL: IN and OUT on the edges of the take heard at the play position on
- * the selected track (the newest take with Play on there; for a track with
- * edits, the piece it plays). */
+ * the selected track (the newest take with Play on there; clips are takes). */
 #define ASSET(i) (SESSION+0xef8u+(i)*20u)
 static void select_heard(void) {
     unsigned tr=TL_SELECTED;
     if(tr>=CLIP_TRACKS)return;
     int64_t pos=markers_position(),a=-1,b=-1;
-    const struct clip_store *c=edits();
-    if(c && c->view_n[tr]!=CLIP_STOCK) {
-        for(unsigned i=0;i<c->view_n[tr];i++)
-            if(pos>=c->view[tr][i].start && pos<c->view[tr][i].end){a=c->view[tr][i].start;b=c->view[tr][i].end;}
-    } else {
-        int best=-1;
-        for(unsigned i=0;i<1024u;i++) {
-            uint8_t *x=ASSET(i);
-            if((unsigned)MK_GET(x,0x164)!=tr || !MK_GET(x,0x16d))continue;
-            int s=MK_GET(x,0x166),e=MK_GET(x,0x167),take=MK_GET(x,0x169);
-            if(pos>=s && pos<e && take>best){best=take;a=s;b=e;}
-        }
+    int best=-1;
+    for(unsigned i=0;i<1024u;i++) {
+        uint8_t *x=ASSET(i);
+        const char *name=*(const char *const *)(x+16u);
+        if(!name || !name[0] || (unsigned)MK_GET(x,0x164)!=tr || !MK_GET(x,0x16d))continue;
+        int s=MK_GET(x,0x166),e=MK_GET(x,0x167),take=MK_GET(x,0x169);
+        if(pos>=s && pos<e && take>best){best=take;a=s;b=e;}
     }
     if(a<0 || b<=a)return;
     struct transport t;

@@ -1,31 +1,31 @@
-/* EDIT page 2 track edits (CLIP.md): CUT and PASTE on one track, kept as a
- * list of operations in a file in the project folder and applied when
- * stock builds a track's play list. Shared by clip_m4.c (payload clip4) and
+/* Pointer clips (POINTER_CLIPS.md): takes that play a part of a file, and
+ * the EDIT page 2 edits on them. Shared by clip_m4.c (payload clip4) and
  * edit_page_m4.c (payload edit4). */
 #ifndef BLUEBOX_CLIP_PARAMS_H
 #define BLUEBOX_CLIP_PARAMS_H
 #include <stdint.h>
-#define CLIP_CUT     1u
-#define CLIP_PASTE   2u
 #define CLIP_TRACKS  12u
-#define CLIP_MAX     512u            /* operations per project */
-#define CLIP_MAGIC   0x44454242u     /* "BBED" */
-#define CLIP_FILE    "edits.bin"
-/* One operation, in ticks. CUT: silence over in..out on track. PASTE: what
- * track src sounded like between in and out (its layers below prio), at
- * at. prio places it among the takes: (take number + 1) * 1024 for a take; an
- * operation sits under the next take recorded after it. */
-struct clip_op {uint8_t kind,track,src,pad;int32_t in,out,at,prio;};
-/* What an edited track plays, for the timeline (filled when the track is
- * built; view_n CLIP_STOCK: not edited, the stock picture is right). */
-#define CLIP_VIEW  64u
-#define CLIP_STOCK 0xffffu
-struct clip_piece {int32_t start,end;};
-/* RAM copy of the project's list (SDRAM, allocated with the EDIT page):
- * project is the folder the list belongs to. File: magic, count, ops. */
-struct clip_store {uint32_t magic,n;char project[64];uint16_t view_n[CLIP_TRACKS];
-    struct clip_piece view[CLIP_TRACKS][CLIP_VIEW];struct clip_op op[CLIP_MAX];};
-/* The copy buffer (COPY), kept by the EDIT page. */
+#define CLIP_MAGIC   0x50494c43u     /* "CLIP" */
+/* The clipboard (COPY, CUT): what the track played between IN and OUT, as
+ * pieces of files; at is from the start of the copied range. A piece from a
+ * looping clip that starts on a lap keeps the loop (loop > 0). */
+#define CLIP_BOARD 32u
+struct clip_piece {int32_t at,len,ofs,loop;uint16_t name,pad;};
+/* UNDO: the takes an edit changed, as they were before it (group = the
+ * edit). name CLIP_NONE: the take did not exist (the edit made it). */
+#define CLIP_UNDO  256u
+#define CLIP_NONE  0xffffu
+struct clip_undo {uint16_t asset,name;uint32_t group;int32_t track,start,end,take,play,ofs,loop;};
+/* File names the clipboard and UNDO need (a cut take loses its own). */
+#define CLIP_NAMES 32u
+#define CLIP_NAME  128u
+/* RAM only (SDRAM, allocated with the EDIT page); cleared when another
+ * project is loaded. The takes themselves are saved by stock (assets.xml). */
+struct clip_store {uint32_t magic;char project[64];
+    uint32_t board_n,group,undo_n,names_n,touched;     /* touched: tracks to build again */
+    struct clip_piece board[CLIP_BOARD];struct clip_undo undo[CLIP_UNDO];
+    char names[CLIP_NAMES][CLIP_NAME];};
+/* Unused since the pointer clips (kept so the EDIT page layout stays). */
 struct clip_copy {uint32_t valid,track;int64_t in,out;};
 /* Clip fields of a take (asset set, type 6), saved in assets.xml:
  * CLIP_ID_OFS, "trackofs": where in its file the take starts playing, in

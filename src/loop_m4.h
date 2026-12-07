@@ -8,7 +8,7 @@
 #include "loop_params.h"
 #include "markers_params.h"
 typedef void (*loop_enum_fn)(void *,unsigned,const char *,const char *const *,unsigned,const char *);
-void clip_defs(void *table);        /* clip fields (clip4, CLIP.md), --defsym */
+void clip_defs(void *table);        /* clip fields (clip4, POINTER_CLIPS.md), --defsym */
 static void loop_defs(void *table) {
     clip_defs(table);
     static const char *const off_on[2]={"Off","On"};

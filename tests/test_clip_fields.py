@@ -1,4 +1,4 @@
-"""Clip fields (CLIP.md, pointer clips step 1): every take gets a start in
+"""Clip fields (POINTER_CLIPS.md, step 1): every take gets a start in
 its file and a loop length, saved in assets.xml by the stock writer and read
 back by the stock reader; the track play list uses them, and takes of one
 file on one track share a stream. Stock code runs for the definitions, the
