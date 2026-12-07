@@ -117,8 +117,23 @@ med SEL, COPY och PASTE på EDIT.
 
 Test: `tests/test_bpage.py` (17 kontroller).
 
+## Steg 5: skydd vid radering (klart i emulatorn)
+
+Stock raderar en ljudfil på ett enda ställe: **Del** på B-sidan
+(`0x08126378`, som anropar `0x0810a5d8` för filen och sedan tar bort
+tagningen). Raderingen går först hit (`clip_delete`): om någon annan
+tagning, på vilket spår som helst och med Play på eller av, har samma
+filnamn, ligger filen kvar och bara den valda raden försvinner. Annars
+raderas filen som i stock.
+
+**Inte ändrat:** filbläddrarens "Del unused WAVs?". Den jämför troligen mot
+projektets tagningar, och klippen står där med sitt filnamn, så deras filer
+räknas som använda. Det bör kontrolleras på maskinen innan den används på
+ett projekt med klipp.
+
+Test: `tests/test_bpage.py` (19 kontroller).
+
 ## Kommande steg
 
 3. B-sidan: SORT TAKE/TIME, DUP.
-5. Skydd vid radering (Del, Clean up).
 6. EXPORT och FADE.

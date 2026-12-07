@@ -573,3 +573,19 @@ int b_notify(uint8_t *view,const uint8_t *ev) {
     view[B_VIEW_STALE]=1;                    /* the list shows it */
     return 0;
 }
+
+/* ---- Del on the B page (stock 0x08126378: delete the file, then drop the
+ * take) ----
+ * The delete (0x0810a5d8, at 0x081263c8) comes here first: when another
+ * take still plays the file (a clip), the file stays and only this take
+ * goes. */
+#define FILE_DELETE ((void (*)(void *,const char *))0x0810a5d9u)
+void clip_delete(void *fs,const char *path,const uint32_t *asset) {
+    unsigned i=*asset;
+    for(unsigned j=0;i<ASSETS && j<ASSETS;j++)
+        if(j!=i && same_file(i,j))return;   /* still in use */
+    FILE_DELETE(fs,path);
+}
+__attribute__((naked)) void clip_delete_shim(void) {
+    __asm volatile("mov r2,r4\nb clip_delete");       /* r4: &take (0x08126378) */
+}
