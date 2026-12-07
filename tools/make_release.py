@@ -11,6 +11,10 @@ def branch(at,target):
     if off%2 or not -(1<<24)<=off<(1<<24):raise ValueError('branch range')
     s=(off>>24)&1;i1=(off>>23)&1;i2=(off>>22)&1
     return struct.pack('<HH',0xf000|(s<<10)|((off>>12)&1023),0xd000|(((1-i1)^s)<<13)|(((1-i2)^s)<<11)|((off>>1)&2047))
+def branch_w(at,target):
+    """B.W (no link): the bytes of branch() with bit 14 of the second half cleared."""
+    h=branch(at,target)
+    return h[:2]+struct.pack('<H',struct.unpack('<H',h[2:])[0]&~0x4000)
 def symbols(core):
     return {f[2]:int(f[0],16) for line in (ROOT/'build'/f'cm{core}.symbols').read_text().splitlines() if len(f:=line.split())==3}
 if len(sys.argv)!=2:raise SystemExit('Usage: ./build.sh /path/to/stock/BLUEBOX.BIN')
@@ -226,6 +230,7 @@ clipc=(ROOT/'build'/'clip4.bin').read_bytes()
 if len(clipc)>0x2000:raise ValueError('track edit code cave too large')
 clp={f[2]:int(f[0],16) for line in (ROOT/'build'/'clip4.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M4 track edit code',0x0809e000,bytes(len(clipc)),clipc)
+add('take defaults add the clip fields (start in file, loop)',0x081209d4,stock[0x081209d4-0x08040000:0x081209d8-0x08040000],branch_w(0x081209d4,clp['clip_take_defaults_shim']))
 add('track play list resolver goes through the edits',0x081241e4,branch(0x081241e4,0x0811fe7e),branch(0x081241e4,clp['clip_resolve_shim']))
 # Auto Disarm (DISARM.md): after the record stop on a transport stop, armed
 # tracks are disarmed when the User Settings row is On.

@@ -27,6 +27,16 @@ struct clip_store {uint32_t magic,n;char project[64];uint16_t view_n[CLIP_TRACKS
     struct clip_piece view[CLIP_TRACKS][CLIP_VIEW];struct clip_op op[CLIP_MAX];};
 /* The copy buffer (COPY), kept by the EDIT page. */
 struct clip_copy {uint32_t valid,track;int64_t in,out;};
+/* Clip fields of a take (asset set, type 6), saved in assets.xml:
+ * CLIP_ID_OFS, "trackofs": where in its file the take starts playing, in
+ * ticks (0: the start, as stock);
+ * CLIP_ID_LOOP, "trackloop": bits 0..29 the loop length in ticks (0: plays
+ * through), bit 30 set for a clip that points into a file it shares (drawn
+ * in its own colour). Takes with the same file name share the file. */
+#define CLIP_ID_OFS   0x86u
+#define CLIP_ID_LOOP  0x87u
+#define CLIP_LOOP_LEN 0x3fffffffu
+#define CLIP_POINTER  0x40000000u
 /* What the EDIT page buttons ask (clip_button). */
 enum {CLIP_B_COPY,CLIP_B_CUT,CLIP_B_PASTE,CLIP_B_UNDO,CLIP_B_COUNT};
 /* The EDIT page's state follows its buttons in one arena block, whose

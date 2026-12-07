@@ -63,6 +63,9 @@
 #define SELECTED (*(volatile uint16_t *)(SESSION+0x7398u))
 #define PLAYING (SESSION[0x7408])
 #define RECORDING (SESSION[0x73d7])
+#define SET_ADD ((void (*)(void *,unsigned,int))0x0812028fu)
+#define DEF_INT ((void (*)(void *,unsigned,unsigned,const char *,int,int,const char *))0x08134c8du)
+#define SEG_MAX 255u
 struct seg {int64_t start,end,offset;int32_t prio,asset,extra,pad;};
 _Static_assert(sizeof(struct seg)==40,"stock segment");
 struct transport {int64_t cursor,play_from,in,out;uint8_t play_on,in_on,out_on,pad[5];};
@@ -199,6 +202,81 @@ static void visible(uint8_t *list,const struct clip_store *s,unsigned tr,int32_t
     }
 }
 
+/* ---- clip fields (step 1 of the pointer clips, CLIP.md) ---- */
+/* Definitions with their assets.xml keys (from loop_defs, pc_m4.c). */
+void clip_defs(void *table) {
+    DEF_INT(table,CLIP_ID_OFS,1,"Clip:",0,0x3fffffff,"trackofs");
+    DEF_INT(table,CLIP_ID_LOOP,1,"Clip:",0,0x7fffffff,"trackloop");
+}
+/* The defaults of a take set (0x081202b8, type 6; stock 0x081209d4, branched
+ * here): the stock five, then the clip fields. Every take gets them, also
+ * when a project loads (all 1024 reset with room for 68 before assets.xml
+ * is read), so stock saves and reads them. */
+void clip_take_defaults(void *set) {
+    SET_ADD(set,A_TRACK,0);SET_ADD(set,A_TAKE,0);SET_ADD(set,A_START,0);
+    SET_ADD(set,A_END,0);SET_ADD(set,A_PLAY,0);
+    SET_ADD(set,CLIP_ID_OFS,0);SET_ADD(set,CLIP_ID_LOOP,0);
+}
+__attribute__((naked)) void clip_take_defaults_shim(void) {
+    __asm volatile("mov r0,r4\nbl clip_take_defaults\nldr r0,=0x08120539\nbx r0");  /* r4: set; r5: type */
+}
+static const char *file_of(unsigned i) {return *(const char *const *)(ASSET(i)+16u);}
+static int same_file(unsigned a,unsigned b) {
+    const char *x=file_of(a),*y=file_of(b);
+    return x && y && x[0] && same(x,y);
+}
+/* The take that opens the file for track t: the first one with Play on and
+ * the same file, so clips of one file on one track share a stream. */
+static unsigned file_owner(unsigned i,unsigned t) {
+    for(unsigned j=0;j<i;j++) {
+        int64_t s,e;int32_t p;
+        if(take(j,t,&s,&e,&p) && same_file(i,j))return j;
+    }
+    return i;
+}
+/* Track t has a take that needs more than stock: a start in its file, a
+ * loop, or a file another take on the track plays. */
+static int clipped(unsigned t) {
+    for(unsigned i=0;i<ASSETS;i++) {
+        int64_t s,e;int32_t p;
+        if(!take(i,t,&s,&e,&p))continue;
+        if(GET(ASSET(i),CLIP_ID_OFS) || (GET(ASSET(i),CLIP_ID_LOOP)&CLIP_LOOP_LEN) || file_owner(i,t)!=i)return 1;
+    }
+    return 0;
+}
+/* The play list from the clips: each take from its start in its file,
+ * lap after lap when it loops, priority = take number as stock; segments
+ * name the file's owner take. Then the lane entries of the other takes of a
+ * shared file are dropped before stock opens streams for them (not yet
+ * open: no stream to free, and Play stays on). */
+static void clip_list(uint8_t *list,unsigned t) {
+    SEG_CLEAR(list);
+    unsigned n=0;
+    for(unsigned i=0;i<ASSETS;i++) {
+        int64_t s,e;int32_t p;
+        if(!take(i,t,&s,&e,&p))continue;
+        int64_t ofs=GET(ASSET(i),CLIP_ID_OFS);
+        int64_t len=(uint32_t)GET(ASSET(i),CLIP_ID_LOOP)&CLIP_LOOP_LEN;
+        unsigned own=file_owner(i,t);
+        for(int64_t a=s;a<e && n<SEG_MAX;n++) {
+            int64_t b=len && a+len<e ? a+len : e;
+            struct seg g={a,b,ofs,(int32_t)(GET(ASSET(i),A_TAKE)&0xfffff),(int32_t)own,0,0};
+            SEG_INSERT(list,&g);
+            a=b;
+        }
+    }
+    uint8_t *e=LANE(t);
+    unsigned m=LANE_N(t),k=0;
+    for(unsigned i=0;e && i<m;i++) {
+        uint8_t *x=e+6u*i;
+        unsigned asset=*(uint16_t *)x;
+        if(asset<ASSETS && !x[4] && file_owner(asset,t)!=asset)continue;   /* shares its owner's stream */
+        if(k!=i)for(unsigned b=0;b<6u;b++)e[6u*k+b]=x[b];
+        k++;
+    }
+    if(e)LANE_N(t)=(uint16_t)k;
+}
+
 void clip_resolve(uint8_t *list,const uint16_t *track) {
     unsigned t=*track;
     struct clip_store *s=t<CLIP_TRACKS ? ops() : 0;
@@ -208,6 +286,8 @@ void clip_resolve(uint8_t *list,const uint16_t *track) {
         SEG_CLEAR(list);
         visible(list,s,t,TOP,0,0x3fffffff,0,t,0);
     }
+    int clip=!edited && t<CLIP_TRACKS && clipped(t);
+    if(clip)clip_list(list,t);
     SEG_RESOLVE(list);
     if(t>=CLIP_TRACKS)return;
     if(s) {                         /* what the timeline shows for this track */
@@ -225,13 +305,14 @@ void clip_resolve(uint8_t *list,const uint16_t *track) {
         }
         s->view_n[t]=(uint16_t)(edited ? n : CLIP_STOCK);
     }
-    /* Keep the lane entries of this track's takes once it is edited, and
+    /* Keep the lane entries of this track's takes once it is edited or has
+     * clips (a take sharing a file whose stream is already open), and
      * of other tracks' takes (left by a paste, also after its UNDO): stock
      * would turn their Play off. A slot stays until the project loads. */
     uint8_t *e=LANE(t);
     for(unsigned i=0;e && i<LANE_N(t);i++) {
         unsigned asset=*(uint16_t *)(e+6u*i);
-        if(asset<ASSETS && (edited || (unsigned)GET(ASSET(asset),A_TRACK)!=t))e[6u*i+5u]=1;
+        if(asset<ASSETS && (edited || clip || (unsigned)GET(ASSET(asset),A_TRACK)!=t))e[6u*i+5u]=1;
     }
 }
 __attribute__((naked)) void clip_resolve_shim(void) {
