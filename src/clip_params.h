@@ -23,6 +23,9 @@ struct clip_undo {uint16_t asset,name;uint32_t group;int32_t track,start,end,tak
  * project is loaded. The takes themselves are saved by stock (assets.xml). */
 struct clip_store {uint32_t magic;char project[64];
     uint32_t board_n,group,undo_n,names_n,touched;     /* touched: tracks to build again */
+    /* B page highlight: its view and page, the last check (ms) and the take
+     * heard on each track then (CLIP_NONE: none) */
+    uint32_t b_view,b_page,b_last;uint16_t b_heard[CLIP_TRACKS];
     struct clip_piece board[CLIP_BOARD];struct clip_undo undo[CLIP_UNDO];
     char names[CLIP_NAMES][CLIP_NAME];};
 /* Unused since the pointer clips (kept so the EDIT page layout stays). */

@@ -229,6 +229,8 @@ clipc=(ROOT/'build'/'clip4.bin').read_bytes()
 if len(clipc)>0x2000:raise ValueError('track edit code cave too large')
 clp={f[2]:int(f[0],16) for line in (ROOT/'build'/'clip4.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M4 track edit code',0x0809e000,bytes(len(clipc)),clipc)
+for at,old,fn in ((0x0812954a,0x08121f4c,'b_takes'),(0x081294a8,0x081233b0,'b_name'),(0x0812960c,0x0813f950,'b_color')):
+    add('B page list: '+fn,at,branch(at,old),branch(at,clp[fn]))
 add('take defaults add the clip fields (start in file, loop)',0x081209d4,stock[0x081209d4-0x08040000:0x081209d8-0x08040000],branch_w(0x081209d4,clp['clip_take_defaults_shim']))
 add('track play list resolver goes through the edits',0x081241e4,branch(0x081241e4,0x0811fe7e),branch(0x081241e4,clp['clip_resolve_shim']))
 # Auto Disarm (DISARM.md): after the record stop on a transport stop, armed

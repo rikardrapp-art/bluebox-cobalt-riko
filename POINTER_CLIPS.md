@@ -67,9 +67,34 @@ transporten stoppad.
 
 Test: `tests/test_clip.py` (22 kontroller).
 
+## Steg 3: B-sidans lista (klart i emulatorn)
+
+Stockens Edit Configuration-lista (`0x081293ac`) har tre kolumner: spårnamn
+(på spårets första rad), tagningens namn och ACTIVE. Fyra krokar:
+
+- **Ordning** (`b_takes`, efter `0x08121f4c`): spårets tagningar grupperas
+  per fil, i den ordning filerna först dyker upp, och sorteras efter start
+  inom filen. Ett klipp hamnar alltså direkt under sitt original.
+- **Namn** (`b_name`, efter `0x081233b0`): pekarklipp dras in två steg; efter
+  namnet står var tagningen spelar, `9:1-13:1`, och `x4` för ett loopat
+  klipp (antal varv).
+- **Färg** (`b_color`, i stället för `0x0813f950`): pekarklipp i färg 23
+  (turkos), tagningar som stock (20). Under uppspelning blir det som *hörs*
+  vitt (15).
+- **Highlight** (`clip_tick`, från huvudloopen i `pc_m4.c`): när B-sidan
+  visas kollas tio gånger i sekunden vilken tagning som hörs på varje spår.
+  När något ändras sätts stockens flagga för att bygga om listan
+  (`view+0x1a30`), och den ritas med de nya färgerna.
+
+**Att prova på maskinen:** att namn + position får plats i kolumnen (annars
+kortar stock texten), att färgerna syns bra, och att listan inte hoppar
+eller tappar markeringen när den byggs om under uppspelning.
+
+Test: `tests/test_bpage.py` (9 kontroller, stockens listbygge körs).
+
 ## Kommande steg
 
-3. B-sidan: position och ×N, pekarfärg, gruppering, highlight, rattar på valt klipp.
+3. B-sidan: rattarna styr valt klipp (position, start, slut), SORT TAKE/TIME.
 4. REP och DUP.
 5. Skydd vid radering (Del, Clean up).
 6. EXPORT och FADE.

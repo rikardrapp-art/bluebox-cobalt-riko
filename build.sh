@@ -30,6 +30,7 @@ done
   -Wl,--defsym=sat_defs=0x$(awk '$3=="sat_defs"{print $1}' build/cm4.symbols) \
   -Wl,--defsym=cpu_present=0x$(awk '$3=="cpu_present"{print $1}' build/cm4.symbols) \
   -Wl,--defsym=clip_defs=0x$(awk '$3=="clip_defs"{print $1}' build/clip4.symbols) \
+  -Wl,--defsym=clip_tick=0x$(awk '$3=="clip_tick"{print $1}' build/clip4.symbols) \
   -T src/pcm4.ld -o build/pcm4.elf src/pc_m4.c
 "$OBJCOPY" -O binary -j .cave build/pcm4.elf build/pcm4.bin
 "$NM" build/pcm4.elf > build/pcm4.symbols

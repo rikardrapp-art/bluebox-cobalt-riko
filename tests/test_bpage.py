@@ -1,0 +1,77 @@
+"""B page list (POINTER_CLIPS.md step 3): the stock Edit Configuration list
+builder 0x081293ac runs as firmware code over takes and clips set up with
+the stock set code; the hooks group a file's takes and sort them by start,
+indent clips, show where each plays (and its laps) in column 1 and colour
+clips. Substituted: the two settings it reads (0x08121b50), the file name
+lookup for the take rows and the table layout pass (drawing).
+"""
+from firmware_harness import *
+import firmware_harness as H
+L=M['symbols']['clip4']
+APP=0x300173d0;BAR=3840;OFS=0x86;LOOP=0x87;PTR=0x40000000
+HEAP=[0xc0010000]
+def alloc(q):
+ a=HEAP[0];HEAP[0]=(a+q.reg_read(UC_ARM_REG_R0)+15)&~15;q.reg_write(UC_ARM_REG_R0,a)
+def cstr(q,a,n=84):return bytes(q.mem_read(a,n)).split(b'\0')[0].decode()
+def machine_with(image):
+ u=machine(image);HEAP[0]=0xc0010000
+ stub(u,0x8103128,alloc);call(u,0x8134cb8,0)
+ u.mem_write(0x24010000,b'\x06')
+ for i in range(1024):
+  a=APP+0xef8+i*20
+  if i<16:call(u,0x81202b8,a,0x24010000);call(u,0x810523a,a+16)
+  else:u.mem_write(a,bytes(20));nb=HEAP[0];HEAP[0]+=16;u.mem_write(nb,bytes(16));w32(u,a+16,nb)
+ calls=[0]
+ def setting(q):
+  w32(q,q.reg_read(UC_ARM_REG_R3),0 if calls[0]%2==0 else 2);calls[0]+=1   # then: 2 tracks
+ stub(u,0x8121b50,setting)
+ def name(q):                                     # the row name: the file name
+  i=u32(q,q.reg_read(UC_ARM_REG_R1));q.mem_write(q.reg_read(UC_ARM_REG_R2),cstr(q,u32(q,APP+0xef8+i*20+16),64).encode()+b'\0');q.reg_write(UC_ARM_REG_R0,1)
+ stub(u,0x81233b0,name)
+ stub(u,0x813fa1a,lambda q:None)                  # the table's layout (drawing)
+ u.view=HEAP[0];HEAP[0]+=0xa0000;u.mem_write(u.view,bytes(0xa0000))
+ return u
+def take(u,i,track,start,end,num,name,ofs=0,loop=0,play=1):
+ a=APP+0xef8+i*20;nb=HEAP[0];HEAP[0]+=256;u.mem_write(nb,name.encode()+b'\0');call(u,0x810526c,a+16,nb)
+ for k,v in ((0x164,track),(0x166,start),(0x167,end),(0x169,num),(0x16d,play),(OFS,ofs),(LOOP,loop)):call(u,0x8120264,a,k,v)
+def rows(u):
+ T=u.view+0x1a38;n=u32(u,T+0x8c13c);out={}
+ for k in range(n):
+  c=T+0x11c+k*272;r,col=struct.unpack('<HH',u.mem_read(c+50,4));out.setdefault(r,{})[col]=cstr(u,c+109)
+ return [(out[r].get(1,''),out[r].get(2,''),u32(u,T+(0x22046+r)*4+4)) for r in sorted(out) if out[r].get(1,'')!='(NO FILES)']
+s=machine_with(stock);u=machine_with(patched)
+for q in (s,u):
+ take(q,0,0,0,16*BAR,1,'T1.WAV');take(q,1,0,0,8*BAR,2,'T2.WAV',play=0);take(q,2,1,0,4*BAR,3,'T3.WAV')
+call(s,0x81293ac,s.view);call(u,0x81293ac,u.view)
+a=rows(s);b=rows(u)
+check([x[1:] for x in a]==[x[1:] for x in b] and [x[0] for x in a]==['T1.WAV','T2.WAV','T3.WAV'],'takes without clips: the stock rows, ACTIVE and colours: '+str(a))
+check([x[0] for x in b]==['T1.WAV  1:1-17:1','T2.WAV  1:1-9:1','T3.WAV  1:1-5:1'],'each take shows where it plays after its name: '+str(b))
+del s
+# clips: a cut T1 (two parts), a paste of T3 on track 1 looping, a later take
+u=machine_with(patched)
+take(u,0,0,0,4*BAR,1,'T1.WAV');take(u,1,0,20*BAR,24*BAR,4,'T3.WAV',ofs=BAR,loop=PTR|BAR)
+take(u,2,0,6*BAR,16*BAR,1,'T1.WAV',ofs=6*BAR,loop=PTR);take(u,3,0,8*BAR,9*BAR+BAR//2,5,'T5.WAV')
+take(u,4,1,0,4*BAR,3,'T3.WAV')
+call(u,0x81293ac,u.view)
+b=rows(u)
+check([x[0] for x in b]==['T1.WAV  1:1-5:1','  T1.WAV  7:1-17:1','  T3.WAV  21:1-25:1 x4','T5.WAV  9:1-10:3','T3.WAV  1:1-5:1'],'track 1: T1 with its clip under it, the T3 clip, then T5 (files in the order they first come, takes by start); clips indented, laps shown: '+str(b))
+check([x[2] for x in b]==[20,23,23,20,20],'clips in their own colour (23), takes as stock (20)')
+# highlight: what is heard while playing (the store as the EDIT page makes it)
+LINE=0x38800ee0;blk=HEAP[0];HEAP[0]+=11*160+96;w32(u,LINE+12,blk)
+st=HEAP[0];HEAP[0]+=16384;u.mem_write(st,struct.pack('<I',0x50494c43)+bytes(16380));w32(u,blk+1760+64,st)
+u.mem_write(st+4+64+20+12,b'\xff'*24)            # b_heard: none
+stub(u,0x8122458,lambda q:q.mem_write(q.reg_read(UC_ARM_REG_R1),b'\0'))
+def rebuild(u):                                   # a fresh table (stock clears the cells' drawing objects)
+ u.mem_write(u.view,bytes(0xa0000));call(u,0x81293ac,u.view)
+rebuild(u)
+check(u32(u,st+4+64+20)==u.view and [x[2] for x in rows(u)]==[20,23,23,20,20],'stopped: no highlight; the list remembers its view')
+eng=HEAP[0];HEAP[0]+=0x8000;w32(u,0x3000a894,eng);u.mem_write(eng+0x78b0,struct.pack('<q',21*BAR));u.mem_write(APP+0x7408,b'\1')
+w32(u,0x3001eb3c,1000);u.mem_write(u.view+0x1a30,b'\0');call(u,L['clip_tick'])
+check(u.mem_read(u.view+0x1a30,1)==b'\1','playing: a change of what is heard asks the view to build its list again')
+rebuild(u)
+check([x[2] for x in rows(u)]==[20,23,15,20,20],'at bar 22 the looping T3 clip on track 1 is heard (white); track 2 plays nothing there: '+str(rows(u)))
+u.mem_write(u.view+0x1a30,b'\0');w32(u,0x3001eb3c,1050);u.mem_write(eng+0x78b0,struct.pack('<q',2*BAR));call(u,L['clip_tick'])
+check(u.mem_read(u.view+0x1a30,1)==b'\0','checked 10 times a second, not more')
+w32(u,0x3001eb3c,1100);call(u,L['clip_tick']);rebuild(u)
+check([x[2] for x in rows(u)]==[15,23,23,20,15],'at bar 3: T1 on track 1 and T3 on track 2 are heard: '+str(rows(u)))
+print(H.checks,'B page checks passed; the B page look on the device needs hardware.')
