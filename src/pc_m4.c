@@ -427,6 +427,7 @@ void pc_main(void *inputs) {
     ((void (*)(void *))0x08100731u)(inputs);
     loop_sync();
     clip_tick();                   /* B page: what is heard (POINTER_CLIPS.md) */
+    disarm_tick();                 /* a punch take done: record off, play on (DISARM.md) */
     volatile struct pc_state *s=pc_state();
     volatile struct pc_transport *t=PC_TRANSPORT;
     uint32_t primask;

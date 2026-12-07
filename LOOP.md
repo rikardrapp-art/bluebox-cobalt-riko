@@ -87,9 +87,9 @@ PUNCH och LOOP under dem.
 1. **Överskrivning per varv utan Punch:** spåra M4:s WAV-skrivare
    (inspelningsström till SD) och hur den kan spola tillbaka vid hoppet.
 2. **Glapp:** provas först med stock: rör tidslinjen under uppspelning.
-3. **Växla till play efter tagningen:** nu slutar inspelningen skriva men
-   transporten står kvar i inspelningsläge (som stockens Punch Out). Att
-   byta till play kräver M4-sidan.
+3. **Växla till play efter tagningen:** byggt i `DISARM.md` (M4 kör
+   stockens inspelningsstopp när tagningen är klar, transporten spelar
+   vidare).
 4. Extern klocka (`T+0x2c68` ≠ 0) är inte provad.
 
 ## Teststeg på maskinen (`~/bluebox/steg/2-duck-loop`)

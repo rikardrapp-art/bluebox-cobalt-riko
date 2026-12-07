@@ -36,9 +36,33 @@ Anropet vid 0x08126188 går till `disarm_rec_stop`: först stockens stopp,
 sedan, med Auto Disarm `On`, sätts varje armad kanal till 0 genom
 sättaren.
 
+## Punch-tagning klar: inspelning av, uppspelning fortsätter
+
+Med Punch på (In eller Out Enable) slutar M7 skriva vid Punch Out, eller vid
+loopens hopp efter ett varv, men stock står kvar i inspelningsläge tills
+man trycker Stop. `disarm_tick` (från M4:s huvudloop i `pc_m4.c`) läser
+M7-transportens räknare (T = motorn + 0x7880, motorn i `*0x3000a894`; samma
+minne som spelpositionen M4 redan läser vid T+0x30): när båda räknarna
+till Punch In (T+0x180) och Punch Out (T+0x184) är ≤ 0 under inspelning och
+uppspelning är tagningen klar. Då körs stockens inspelningsstopp
+(`0x08125fe8`) medan transporten spelar vidare, och sedan Auto Disarm om
+den är On. Stockens stopp sätter tagningens slut till spelpositionen; en
+klar tagning slutar alltid vid Punch Out, så slutet sätts dit och spåret
+byggs om.
+
+- En tagning som väntar på nästa varv (loopen, startad mitt i fönstret)
+  har räknarna parkerade långt fram och påverkas inte.
+- Punch av: som stock, inspelningen pågår tills Stop.
+- **Att prova på maskinen:** att T-adressen stämmer (räknarna läses rätt),
+  att inspelningsstoppet under uppspelning inte stoppar transporten eller
+  ger ett hack, och att tagningen får rätt längd.
+
 ## Teststeg på maskinen
 
 1. User Settings visar Auto Disarm (Off). Sätt On; finns kvar efter omstart.
 2. Arma två spår, spela in, stoppa: båda avarmas, armknapparna släcks.
 3. Off: spåren förblir armade, som stock.
-4. Inspelning med Loop och Punch: stoppa efter tagningen, spåren avarmas.
+4. Punch på, spela in från före Punch In: vid Punch Out släcks
+   inspelningen och låten spelar vidare; med Auto Disarm On avarmas spåren
+   där. Tagningen går från Punch In till Punch Out.
+5. Loop + Punch: efter ett varv släcks inspelningen, loopen spelar vidare.

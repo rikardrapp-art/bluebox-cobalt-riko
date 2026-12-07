@@ -23,6 +23,12 @@ done
   -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 -T src/clip4.ld -o build/clip4.elf src/clip_m4.c
 "$OBJCOPY" -O binary -j .cave build/clip4.elf build/clip4.bin
 "$NM" build/clip4.elf > build/clip4.symbols
+# Auto Disarm (DISARM.md): own M4 payload at 0x0809DC00, end of the cue icon cave.
+"$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
+  -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
+  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 -T src/disarm4.ld -o build/disarm4.elf src/disarm_m4.c
+"$OBJCOPY" -O binary -j .cave build/disarm4.elf build/disarm4.bin
+"$NM" build/disarm4.elf > build/disarm4.symbols
 # PC map experiment: separate M4 payload so Cobalt's cm4 layout is unchanged.
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
   -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
@@ -31,6 +37,7 @@ done
   -Wl,--defsym=cpu_present=0x$(awk '$3=="cpu_present"{print $1}' build/cm4.symbols) \
   -Wl,--defsym=clip_defs=0x$(awk '$3=="clip_defs"{print $1}' build/clip4.symbols) \
   -Wl,--defsym=clip_tick=0x$(awk '$3=="clip_tick"{print $1}' build/clip4.symbols) \
+  -Wl,--defsym=disarm_tick=0x$(awk '$3=="disarm_tick"{print $1}' build/disarm4.symbols) \
   -T src/pcm4.ld -o build/pcm4.elf src/pc_m4.c
 "$OBJCOPY" -O binary -j .cave build/pcm4.elf build/pcm4.bin
 "$NM" build/pcm4.elf > build/pcm4.symbols
@@ -92,12 +99,6 @@ done
   -T src/edit4.ld -o build/edit4.elf src/edit_page_m4.c
 "$OBJCOPY" -O binary -j .cave build/edit4.elf build/edit4.bin
 "$NM" build/edit4.elf > build/edit4.symbols
-# Auto Disarm (DISARM.md): own M4 payload at 0x0809B800, after the loop button.
-"$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os \
-  -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables \
-  -Wall -Wextra -Werror -Wl,--build-id=none,-e,0 -T src/disarm4.ld -o build/disarm4.elf src/disarm_m4.c
-"$OBJCOPY" -O binary -j .cave build/disarm4.elf build/disarm4.bin
-"$NM" build/disarm4.elf > build/disarm4.symbols
 "$CC" -mcpu=cortex-m4 -mfpu=fpv4-sp-d16 -mthumb -mfloat-abi=hard -Os   -ffreestanding -nostdlib -fno-builtin -fno-unwind-tables -fno-asynchronous-unwind-tables   -Wall -Wextra -Werror -Wl,--build-id=none,-e,0   -Wl,--defsym=pc_present=0x$(awk '$3=="pc_present"{print $1}' build/pcm4.symbols)   -Wl,--defsym=gate_ui_tick=0x$(awk '$3=="gate_ui_tick"{print $1}' build/cm4.symbols) \
   -Wl,--defsym=theme_knob_palette=0x$(awk '$3=="theme_knob_palette"{print $1}' build/cm4.symbols)   -T src/cue4.ld -o build/cue4.elf src/cue_m4.c
 "$OBJCOPY" -O binary -j .cave build/cue4.elf build/cue4.bin

@@ -52,4 +52,41 @@ check(log==['stop',(0,ARM,0),(4,ARM,0),(11,ARM,0)],'Auto Disarm On: after the st
 check(all(arm(u,ch)==0 for ch in range(12)),'all tracks disarmed in the project')
 log.clear();call(u,D['disarm_rec_stop'],APP)
 check(log==['stop'],'nothing armed: nothing sent')
-print(H.checks,'Auto Disarm checks passed; the hardware stop path is untested.')
+# A punch take done while playing: record stop with the transport playing on
+BAR=3840;ENG=0x24060000;T=ENG+0x7880
+w32(u,0x3000a894,ENG);u.mem_write(T,bytes(0x200))
+def tset(off,fmt,v):u.mem_write(T+off,struct.pack(fmt,v))
+tset(0x170,'<q',8*BAR);tset(0x17b,'<B',1)
+take=APP+0xef8+5*20                              # the take being recorded: track 2, from bar 5
+u.mem_write(TMP,b'\x06');call(u,0x81202b8,take,TMP)
+for k,v in ((0x164,2),(0x166,4*BAR),(0x167,0)):call(u,0x8120264,take,k,v)
+slot=APP+0x5f00+2*276;u.mem_write(slot,b'\1');u.mem_write(slot+8,struct.pack('<H',5))
+built=[];stub(u,0x8124030,lambda q:built.append(struct.unpack('<H',q.mem_read(q.reg_read(UC_ARM_REG_R1),2))[0]));saves=[]
+stub(u,0x8123454,lambda q:saves.append(1))
+STOP=[None]
+def stop_takes(q):                               # stock: ends the takes at the play position (with the session's stop stub: 'stop')
+ e=u32(q,take+4);n=struct.unpack('<H',q.mem_read(take+10,2))[0]
+ for i in range(n):
+  if struct.unpack('<H',q.mem_read(e+8*i,2))[0]==0x167:q.mem_write(e+8*i+4,struct.pack('<i',STOP[0]))
+stub(u,0x8125fe8,stop_takes)
+def stop_at(tick):STOP[0]=tick
+def state(rec,play,to_in,to_out):
+ u.mem_write(APP+0x73d7,bytes([rec]));u.mem_write(APP+0x7408,bytes([play]));tset(0x180,'<i',to_in);tset(0x184,'<i',to_out)
+call(u,0x8120264,SETTINGS,ID,0)
+for args in ((1,1,4800,96000),(1,1,0,9600),(1,1,0x7fffffff,0x7fffffff),(0,1,0,0),(1,0,0,0)):
+ state(*args);log.clear();call(u,D['disarm_tick'])
+ check(log==[],'no record stop while the take runs, waits for the next lap, or when not recording and playing: '+str(args))
+tset(0x17b,'<B',0);state(1,1,0,0);call(u,D['disarm_tick'])
+check(log==[],'punch off: records on as stock')
+tset(0x17b,'<B',1);stop_at(4*BAR+20);call(u,0x8120264,ARM_SET:=APP+0xc08+2*0x30,ARM,1);state(1,1,0,0);log.clear()
+call(u,D['disarm_tick'])
+check(log==['stop'] and u.mem_read(APP+0x7408,1)==b'\1' and arm(u,2)==1 and call(u,0x8120234,take,0x167)==8*BAR and built==[2] and saves==[1],'punch take done (both counts at 0): the stock record stop with the transport playing; the take ending at the loop jump (just past PUNCH IN) is ended at PUNCH OUT and its track built again; Auto Disarm Off: still armed')
+call(u,0x8120264,SETTINGS,ID,1);call(u,0x8120264,take,0x167,0);stop_at(9*BAR);u.mem_write(slot,b'\1');built.clear();saves.clear();state(1,1,-5,-5);log.clear()
+call(u,D['disarm_tick'])
+check(log==['stop',(2,ARM,0)] and arm(u,2)==0 and call(u,0x8120234,take,0x167)==8*BAR and built==[2],'Auto Disarm On: the track is disarmed too; a take ended past PUNCH OUT is ended at it: '+str(log))
+take2=APP+0xef8+6*20;u.mem_write(TMP,b'\x06');call(u,0x81202b8,take2,TMP)
+for k,v in ((0x164,3),(0x166,9*BAR),(0x167,0)):call(u,0x8120264,take2,k,v)
+u.mem_write(slot,b'\0');u.mem_write(slot+276,b'\1');u.mem_write(slot+276+8,struct.pack('<H',6))
+stop_at(10*BAR);built.clear();state(1,1,-9,-9);log.clear();call(u,D['disarm_tick'])
+check(log[:1]==['stop'] and call(u,0x8120234,take2,0x167)==0 and built==[],'started after PUNCH OUT (nothing recorded): stopped, the take left as stock ended it')
+print(H.checks,'Auto Disarm checks passed; the hardware stop path and the punch take end are untested.')

@@ -35,3 +35,55 @@ void disarm_rec_stop(uint8_t *session) {
         PARAM_SET(session,&c,ARM_ID,0,0);
     }
 }
+
+/* A punch take done while playing (DISARM.md, LOOP.md): the transport
+ * switches from recording to playing. From the M4 main loop (pc_m4.c).
+ *
+ * The M7 transport (T = engine + 0x7880, the engine at *0x3000a894; the
+ * play tick T+0x30 is the position the M4 already reads) counts samples to
+ * PUNCH IN (T+0x180) and PUNCH OUT (T+0x184) when punch is on (T+0x17b);
+ * its gate records only between them, and the loop ends a take at the jump
+ * by setting the PUNCH OUT count to 0, or parks a take for the next lap with
+ * both counts far ahead. Both counts at or below 0 while recording: the take
+ * is done, nothing more is written. Then the stock record stop runs, as on a
+ * transport stop but with the transport still playing (it closes the takes,
+ * clears the recording flags and tells the M7), and Auto Disarm after it.
+ * The stock stop ends each take at the play position: past PUNCH OUT, or
+ * after the loop's jump just past PUNCH IN. A done take always ended at
+ * PUNCH OUT (the gate closed there, or the loop ended it at the jump, the
+ * lap's end), so its end is set there and its track built again. */
+#define ENGINE      (*(uint8_t *volatile *)0x3000a894u)
+#define T_OF_ENGINE 0x7880u
+#define PLAYING     (SESSION[0x7408])
+#define RECORDING   (SESSION[0x73d7])
+#define REC_SLOT(k) (SESSION+0x5f00u+(k)*276u)   /* [0] recording, +8 its take */
+#define REC_SLOTS   19u
+#define SET_PUT     ((void (*)(void *,unsigned,int))0x08120265u)
+#define TRACK_BUILD ((void (*)(uint8_t *,const uint16_t *))0x08124031u)
+#define ASSETS_SAVE ((void (*)(uint8_t *))0x08123455u)
+#define ASSET(i)    (SESSION+0xef8u+(i)*20u)
+void disarm_tick(void) {
+    if(!RECORDING || !PLAYING)return;
+    uint8_t *e=ENGINE;
+    if(!e)return;
+    volatile uint8_t *T=e+T_OF_ENGINE;
+    if(!T[0x17b])return;
+    if(*(volatile int32_t *)(T+0x180)>0 || *(volatile int32_t *)(T+0x184)>0)return;
+    int64_t out=*(volatile int64_t *)(T+0x170);
+    uint16_t took[REC_SLOTS];
+    for(unsigned k=0;k<REC_SLOTS;k++)
+        took[k]=REC_SLOT(k)[0] ? *(uint16_t *)(REC_SLOT(k)+8) : 0xffffu;
+    disarm_rec_stop(SESSION);
+    int fixed=0;
+    for(unsigned k=0;k<REC_SLOTS;k++) {
+        unsigned i=took[k];
+        if(i>=1024u || out<0 || out>0x3fffffff)continue;
+        int32_t s=SET_GET(ASSET(i),0x166),x=SET_GET(ASSET(i),0x167);
+        if((int32_t)out<=s || x==(int32_t)out)continue;
+        SET_PUT(ASSET(i),0x167,(int32_t)out);
+        uint16_t t=(uint16_t)SET_GET(ASSET(i),0x164);
+        if(t<12u)TRACK_BUILD(SESSION,&t);
+        fixed=1;
+    }
+    if(fixed)ASSETS_SAVE(SESSION);
+}
