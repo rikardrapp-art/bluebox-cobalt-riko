@@ -169,9 +169,13 @@ Menytexten är alltid "Sort"; listan visar vilket läge som gäller.
 
 Test: `tests/test_bpage.py` (26).
 
-## Kommande steg
+## Strukna eller vilande
 
-- DUP stryks (COPY + PASTE och REP täcker det).
-- FADE.
-- Export: stock spelar redan in huvudmixen (spår 12, "Main", med alla
-  effekter) och FX1/FX2 (Rec FX WAV). En stamexport kan bygga på det.
+- **DUP**: stryks, COPY + PASTE och REP täcker det.
+- **FADE**: stryks. Stocks övertoning vid skarvar har fast längd (256 steg,
+  cirka 5 ms, rampen i `0x0805cfb0`/`0x0805cfd0` i spelaren `0x08056e34`).
+  Längre fades per klipp skulle kräva en egen volymramp i M7-uppspelningen,
+  vilket bedömdes som för riskabelt för nyttan.
+- **Export**: behövs inte som egen funktion. Stock spelar redan in
+  huvudmixen (spår 12, "Main", med alla effekter) och FX1/FX2 (Rec FX WAV).
+  En stamexport i ett svep kan byggas på det om det behövs.
