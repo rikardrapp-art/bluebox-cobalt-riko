@@ -81,3 +81,23 @@ Ingen av dem läser huvudutgången. Varje nod har sin utbuffert i `[nod+30]`
 och grafen (vilken nod läser vilken buffert) byggs ur data som inte är
 hittad. Utan den går det inte att avgöra om Main kan pekas om till
 huvudutgången. Fortfarande vilande.
+
+## Reserv: USB-export med datorapp ("Bluebox Stem Export")
+
+Om Main inte kan pekas om: exporten går i realtid över USB-ljud (USB Send =
+MAIN, 2 kanaler 24 bit 48 kHz) och en app på datorn klipper upp den.
+
+- Bluebox spelar stammarna en i taget (varje spår solo med sina effekter
+  och sitt FX-eko), sist hela mixen, från takt 1 till låtens slut.
+- Styrning och märkning över USB-MIDI med SysEx (Cobalt hanterar redan
+  SysEx i `pc_m4.c`): handskakning, "start stam N <namn>" och "slut" med
+  samplenoggrann position. Appen klipper på märkena, inte på tystnad, så
+  tysta partier i en stam och tysta stammar blir rätt. 10 s tystnad mellan
+  varven behövs då inte, men kan vara kvar som marginal.
+- Appen: ansluter, visar projekt och spår, man väljer stammar, Main och
+  hela låten eller IN–OUT, klickar Import; ut kommer färdiga WAV-filer med
+  spårnamn, alla lika långa och i fas.
+- Att välja projekt från datorn kräver att bluebox kan ladda projekt på
+  begäran via SysEx; görs först sist, i början väljs projektet på bluebox.
+- Okänt: att USB-ljud och USB-MIDI fungerar samtidigt, och latensen mellan
+  dem (kalibreras med en klick i början av varje varv).
