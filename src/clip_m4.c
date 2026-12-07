@@ -509,3 +509,67 @@ void clip_tick(void) {
     }
     if(changed)((uint8_t *)s->b_view)[B_VIEW_STALE]=1;
 }
+
+/* ---- B page knobs (stock vtable slot 0x0814b544, notify 0x08129a08) ----
+ * Stock: every knob (event 50: knob at +12, clicks at +16) moves the list
+ * selection; the selected take is at view+0x1a2c. Here knob 0 stays the
+ * selection; on a selected take knob 1 sets its laps (REP: a take that does
+ * not loop starts looping its whole length), knob 2 moves it, knob 3 moves
+ * its end; both by SNAP. Turns of one knob on one take are one UNDO. */
+#define B_STOCK_NOTIFY ((int (*)(uint8_t *,const uint8_t *))0x08129a09u)
+#define B_SELECTED 0x1a2cu
+#define B_BUSY     0x1752u
+static int32_t snap_grid(void) {
+    static const int32_t grid[SNAP_COUNT]={3840,960,480,240,15};   /* Off: 1/64 */
+    void *set=loop_transport_set();
+    unsigned v=set ? (unsigned)GET(set,SNAP_ID) : 0u;
+    return grid[v<SNAP_COUNT ? v : 0u];
+}
+static int32_t on_grid(int32_t t,int32_t g,int dir) {
+    int32_t r=t/g*g;
+    if(dir<0 && r<t)return r;               /* a step back first goes to the line */
+    return r+dir*g;
+}
+int b_notify(uint8_t *view,const uint8_t *ev) {
+    unsigned k=*(const uint16_t *)(ev+12);
+    int32_t d=*(const int16_t *)(ev+16);
+    int32_t i=*(const int32_t *)(view+B_SELECTED);
+    struct clip_store *s;
+    if(*(const uint16_t *)ev!=50u || k<1u || k>3u || !d || view[B_BUSY] || i<0 || (uint32_t)i>=ASSETS
+       || !used((unsigned)i) || PLAYING || RECORDING || !(s=store()))
+        return B_STOCK_NOTIFY(view,ev);
+    uint8_t *a=ASSET(i);
+    int32_t st=GET(a,A_START),e=GET(a,A_END),len=loop_of((unsigned)i),g=snap_grid();
+    int32_t flag=GET(a,CLIP_ID_LOOP)&(int32_t)CLIP_POINTER;
+    uint32_t now=MS_NOW;
+    s->touched=0;
+    if(s->k_asset!=(uint32_t)i || s->k_knob!=k || now-s->k_time>1500u || !s->undo_n) {
+        s->group++;
+        if(!remember(s,(unsigned)i,0))return 0;
+    }
+    s->k_asset=(uint32_t)i;s->k_knob=k;s->k_time=now;
+    int dir=d>0 ? 1 : -1;
+    for(int32_t n=d>0 ? d : -d;n;n--) {
+        if(k==1u) {                          /* laps */
+            if(!len)len=e-st;
+            int32_t laps=(e-st+len-1)/len+dir;
+            if(laps<1)laps=1;
+            e=st+laps*len;
+        } else if(k==2u) {                   /* move */
+            int32_t to=on_grid(st,g,dir);
+            if(to<0)to=0;
+            e+=to-st;st=to;
+        } else {                             /* end */
+            int32_t to=on_grid(e,g,dir);
+            if(to>st)e=to;
+        }
+    }
+    PUT(a,A_START,st);PUT(a,A_END,e);
+    if(k==1u)PUT(a,CLIP_ID_LOOP,flag|len);
+    uint16_t tr=(uint16_t)GET(a,A_TRACK);
+    if(tr<CLIP_TRACKS)TRACK_BUILD(SESSION,&tr);
+    SESSION[0x73a1]=1;
+    ASSETS_SAVE(SESSION);
+    view[B_VIEW_STALE]=1;                    /* the list shows it */
+    return 0;
+}

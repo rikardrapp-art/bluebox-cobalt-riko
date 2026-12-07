@@ -92,9 +92,33 @@ eller tappar markeringen när den byggs om under uppspelning.
 
 Test: `tests/test_bpage.py` (9 kontroller, stockens listbygge körs).
 
+## Steg 4: rattarna på vald tagning i B-listan (klart i emulatorn)
+
+Stock låter alla fyra rattar flytta markeringen i listan (händelse 50); den
+valda tagningen finns i `view+0x1a2c`. Med en tagning vald och transporten
+stoppad (`b_notify`, i stället för stockens `0x08129a08`):
+
+| Ratt | Gör |
+|---|---|
+| 0 | väljer rad, som i stock |
+| 1 | **REP**: varv +/−. En tagning som inte loopar börjar loopa hela sin längd (2 varv vid första steget åt höger); minst 1 varv |
+| 2 | flyttar tagningen, med samma längd, i SNAP-steg |
+| 3 | flyttar slutet i SNAP-steg |
+
+SNAP är EDIT-sidans (Off = 1/64). Vridningar på samma ratt och tagning
+inom 1,5 s blir ett UNDO-steg (UNDO på EDIT sida 2). Efter varje vridning
+byggs spåret om, `assets.xml` sparas och listan visar de nya värdena.
+Under uppspelning gör rattarna som i stock.
+
+**Ändrat mot designen:** ratt 0 behöll stockens radval (annars går det inte
+att bläddra i listan med ratt), så *start* har ingen egen ratt. Början
+kortas med SEL + IN/OUT + CUT på EDIT. DUP är inte byggd än: samma sak går
+med SEL, COPY och PASTE på EDIT.
+
+Test: `tests/test_bpage.py` (17 kontroller).
+
 ## Kommande steg
 
-3. B-sidan: rattarna styr valt klipp (position, start, slut), SORT TAKE/TIME.
-4. REP och DUP.
+3. B-sidan: SORT TAKE/TIME, DUP.
 5. Skydd vid radering (Del, Clean up).
 6. EXPORT och FADE.
