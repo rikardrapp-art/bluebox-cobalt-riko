@@ -65,3 +65,19 @@ Ingen tar en summa där uppspelningen ingår, och var Main tas är inte hittat
 (grafen byggs ur data). Troligen läggs uppspelningen till efter den punkten:
 att få ut den kräver en egen kopia av slutmixen till inspelaren i M7:s
 heta väg. Skjuts upp. Under tiden: USB Send = MAIN och inspelning i en DAW.
+
+### Andra försöket (2026-12-07)
+
+Letade efter Main-inspelaren via skrivningen till kortet ("sink"-objekt,
+vtable-anrop `blx` efter punch-grinden):
+
+- mixernodens remsor skriver till sinken `[mixer+0xe60]` med id `[remsa+4]`,
+  grindat av `[mixer+0xe65]` och remsans arm `[remsa+9]`; ljudet är remsans
+  egen buffert (före/efter fader);
+- inspelarnod 66 läser grafbuffert 0..`[nod+88]`; kanal 12-parametrarna
+  `0x113` (antal) och `0x18b` (`[nod+84]`, stänger av inspelningen) går hit.
+
+Ingen av dem läser huvudutgången. Varje nod har sin utbuffert i `[nod+30]`
+och grafen (vilken nod läser vilken buffert) byggs ur data som inte är
+hittad. Utan den går det inte att avgöra om Main kan pekas om till
+huvudutgången. Fortfarande vilande.
