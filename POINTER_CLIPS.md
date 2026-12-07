@@ -169,6 +169,17 @@ Menytexten är alltid "Sort"; listan visar vilket läge som gäller.
 
 Test: `tests/test_bpage.py` (26).
 
+## Steg 8: Delete behåller ett original som klipp spelar (klart i emulatorn)
+
+Delete på B-sidan (anropet vid `0x081299da` till stockens `0x08126378`) går
+först till `clip_del`: är raden en inspelad tagning och spelar något
+pekarklipp samma fil, stängs den bara av (Play av, spåret byggs om,
+`assets.xml` sparas). Raden och filen ligger kvar som klippens huvudrad.
+När inget klipp längre använder filen raderas originalet som i stock.
+Annars (klipp, eller original utan klipp) som stock.
+
+Test: `tests/test_bpage.py` (28).
+
 ## Strukna eller vilande
 
 - **DUP**: stryks, COPY + PASTE och REP täcker det.

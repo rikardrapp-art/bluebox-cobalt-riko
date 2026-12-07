@@ -585,7 +585,8 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   as stock. On a recorded take the knobs turn it off and work on a clip of
   it. **File → Sort** switches the list between *Take* (clips under their
   file) and *Time* (flat, by start); it is saved with the project. Delete
-  keeps a file that a clip still plays.
+  on a recorded take that clips still play only turns it off (row and file
+  stay); delete the clips first to remove it.
 - The timeline shows the markers (small numbered yellow flags along the
   top, 1–8 from left to right), the IN–OUT range (cyan with
   LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;

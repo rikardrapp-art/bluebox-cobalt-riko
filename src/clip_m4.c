@@ -651,6 +651,25 @@ int b_event(uint8_t *view,const uint8_t *ev) {
  * take still plays the file (a clip), the file stays and only this take
  * goes. */
 #define FILE_DELETE ((void (*)(void *,const char *))0x0810a5d9u)
+#define STOCK_DEL   ((void (*)(uint8_t *,const uint32_t *))0x08126379u)
+/* Delete on the B page (the call at 0x081299da): a recorded take that clips
+ * still play stays, as the head of its clips, only turned off (its row
+ * shows no ACTIVE); its file stays. Anything else as stock. */
+void clip_del(uint8_t *session,const uint32_t *asset) {
+    unsigned i=*asset;
+    if(i<ASSETS && used(i) && !pointer(i)) {
+        for(unsigned j=0;j<ASSETS;j++) {
+            if(j==i || !pointer(j) || !same_file(i,j))continue;
+            PUT(ASSET(i),A_PLAY,0);
+            uint16_t t=(uint16_t)GET(ASSET(i),A_TRACK);
+            if(t<CLIP_TRACKS)TRACK_BUILD(session,&t);
+            session[0x73a1]=1;
+            ASSETS_SAVE(session);
+            return;
+        }
+    }
+    STOCK_DEL(session,asset);
+}
 void clip_delete(void *fs,const char *path,const uint32_t *asset) {
     unsigned i=*asset;
     for(unsigned j=0;i<ASSETS && j<ASSETS;j++)
