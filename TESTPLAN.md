@@ -1,7 +1,7 @@
 # Testplan på maskinen
 
 Varje firmware i `~/bluebox/steg/<n-namn>/BLUEBOX.BIN` innehåller allt i
-stegen före. Installera som vanligt (BLUEBOX.BIN på kortets rot, starta om).
+stegen före. Installera med `tools/flash.sh <steg>` (t.ex. `tools/flash.sh 21`, `tools/flash.sh original` för att gå tillbaka) med kortet i datorns kortläsare: kopierar, kontrollerar och matar ut; den gamla filen sparas i `~/bluebox/kort-backup/`. Sätt i kortet och starta.
 Ha en kopia av officiella `~/bluebox/BLUEBOX.BIN` till hands för att gå
 tillbaka, och prova klipp och rensning på en **kopia** av ett projekt.
 
