@@ -590,6 +590,12 @@ word-sized bursts instead of byte by byte. The audio is bit-identical.
   file) and *Time* (flat, by start); it is saved with the project. Delete
   on a recorded take that clips still play only turns it off (row and file
   stay); delete the clips first to remove it.
+  **File → Make WAV** on a selected clip copies the part of the file it
+  plays (one lap of a looping clip) to `<file>-L<n>.wav` in the project
+  folder; the clip then plays that file as an ordinary take and keeps its
+  laps. UNDO gives the clip back (the new file stays until *Del unused
+  WAVs*). With every clip of a long recording made into its own file,
+  Delete on the recording removes it from the card.
 - The timeline shows the markers (small numbered yellow flags along the
   top, 1–8 from left to right), the IN–OUT range (cyan with
   LOOP, red with PUNCH, grey otherwise) and the selected track (white lines;

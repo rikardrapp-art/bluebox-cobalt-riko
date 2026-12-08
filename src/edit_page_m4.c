@@ -209,7 +209,7 @@ void *edit_page_build(uint8_t *view) {
     struct edit_state *s=(struct edit_state *)(b+B_COUNT*BUTTON_BYTES);
     struct clip_store *cs=(struct clip_store *)ALLOC(sizeof(struct clip_store),1);   /* SDRAM */
     if(cs) {
-        cs->magic=CLIP_MAGIC;cs->project[0]=0;cs->board_n=cs->group=cs->undo_n=cs->names_n=cs->touched=cs->b_view=cs->b_page=cs->b_last=cs->k_time=0;cs->k_asset=cs->k_knob=0xffffffffu;cs->b_rep=0;
+        cs->magic=CLIP_MAGIC;cs->project[0]=0;cs->board_n=cs->group=cs->undo_n=cs->names_n=cs->touched=cs->b_view=cs->b_page=cs->b_last=cs->k_time=0;cs->k_asset=cs->k_knob=0xffffffffu;cs->b_rep=0;cs->wav_buf=0;
         for(unsigned t=0;t<CLIP_TRACKS;t++)cs->b_heard[t]=CLIP_NONE;
         s->store=cs;
     }

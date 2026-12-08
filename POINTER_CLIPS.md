@@ -219,3 +219,31 @@ tagning, tomt utan vald tagning. Tryck på samma knapp och tagning är ett
 UNDO-steg, liksom vridningar på samma ratt.
 
 Test: `tests/test_bpage.py` (34 kontroller).
+
+## Steg 10: Make WAV
+
+**File → Make WAV** på B-sidan, på ett valt pekarklipp, med transporten
+stoppad:
+
+- Biten av filen som klippet spelar (ett varv om klippet loopar) kopieras
+  till `<fil>-L<n>.wav` i projektmappen, första lediga n. Stockens
+  512-bytes huvud (fmt från källan, JUNK till 504, data vid 512).
+- Ticks räknas om till samplingar med projektets tempo (0x85 i setet på
+  session+0xe68), som uppspelningen: rate / (bpm · 16).
+- Klippet spelar sedan den nya filen från början: vanlig tagning, vanlig
+  färg, inget indrag. Ett loopande klipp behåller sina varv (xN).
+- UNDO ger tillbaka pekarklippet. Den nya filen ligger kvar tills
+  *Del unused WAVs*.
+- När inga klipp längre pekar in i en lång inspelning tar Delete bort den
+  från kortet, som i stock.
+
+Kod: `src/wav_m4.c` (egen payload `wav4` på 0x0809D000, kopieringen med
+stockens FatFs: f_open 0x0811a190, f_read 0x0811a4ac, f_write 0x0811a64c,
+f_lseek 0x0811a9dc, f_close 0x0811a86e) och `make_wav` i `src/clip_m4.c`
+(menyval 0x1b3, uppdaterar tagningen). M4 har ingen RTOS; huvudloopen kör
+gränssnitt och filarbete efter varandra, så anropen krockar inte med
+stockens. Test: `tests/test_make_wav.py` (SD-kortet simulerat).
+
+Att prova på maskinen: att filen skrivs och spelar likadant som klippet,
+hur lång väntan blir (uppskattat ~1 s per 10 s stereo), att projektet
+laddas om med den nya filen, och att Del unused WAVs inte tar den.

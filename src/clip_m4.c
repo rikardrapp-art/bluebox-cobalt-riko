@@ -364,6 +364,11 @@ static int undo(struct clip_store *s) {
             if(i<ASSETS && used(i))TAKE_DROP(SESSION,&i);
             continue;
         }
+        if(i<ASSETS && used(i) && u->loop<0) {      /* Make WAV: its own name back */
+            NAME_SET(ASSET(i)+16u,s->names[u->name]);
+            u->loop&=0x7fffffff;
+            goto put;
+        }
         if(i>=ASSETS || used(i)) {
             if(i<ASSETS && same(file_of(i),s->names[u->name]))goto put;   /* still there */
             uint16_t tr=(uint16_t)u->track;           /* its place was taken: a new one */
@@ -715,9 +720,36 @@ int b_notify(uint8_t *view,const uint8_t *ev) {
 #define PANEL_SHOW   ((void (*)(void *,int))0x08138221u)
 #define B_STOCK_EVENT ((int (*)(uint8_t *,const uint8_t *))0x08129791u)
 #define B_MENU_SORT  0x12bu
+#define B_MENU_WAV   0x1b3u
 void b_menu(void *menu,const char *label,unsigned id,int c) {
     MENU_ADD(menu,label,id,c);
     MENU_ADD(menu,"Sort",B_MENU_SORT,c);
+    MENU_ADD(menu,"Make WAV",B_MENU_WAV,c);
+}
+
+/* ---- Make WAV (File menu): the selected clip gets a file of its own ----
+ * The part of the file the clip plays (one lap of a looping clip) is copied
+ * to "<file>-L<n>.wav" next to it, with the stock 512-byte header (fmt,
+ * JUNK to 504, data at 512). The clip then plays it from its start, as an
+ * ordinary take (no pointer colour, no indent; a looping clip keeps its
+ * laps). Stock FatFs on the M4 main loop, which also runs the file work, so
+ * the calls do not overlap it; take names are relative to the project
+ * folder (".\01-DRUMS-00003.wav"). Ticks to samples at the project tempo
+ * (0x85 in the set at session+0xe68), as playback: rate / (bpm * 16). UNDO
+ * gives the clip back; the new file stays (Del unused WAVs). */
+#define WAV_WORK 10240u               /* wav_copy's files and buffer */
+int wav_copy(const char *src,char *name,int32_t ofs,int32_t len,int32_t bpm,uint8_t *work);   /* wav4, --defsym */
+static int make_wav(struct clip_store *s,unsigned i) {
+    if(!s->wav_buf && !(s->wav_buf=(uint32_t)ALLOC(WAV_WORK,1)))return 0;
+    uint8_t *a=ASSET(i);
+    int32_t st=GET(a,A_START),e=GET(a,A_END),len=loop_of(i);
+    char name[CLIP_NAME];
+    if(!wav_copy(file_of(i),name,GET(a,CLIP_ID_OFS),len ? len : e-st,GET(SESSION+0xe68u,0x85u),(uint8_t *)s->wav_buf))return 0;
+    s->group++;
+    if(!remember(s,i,0))return 0;
+    s->undo[s->undo_n-1u].loop|=(int32_t)0x80000000;   /* UNDO renames it in place */
+    NAME_SET(a+16,name);PUT(a,CLIP_ID_OFS,0);PUT(a,CLIP_ID_LOOP,len);
+    return 1;
 }
 int b_event(uint8_t *view,const uint8_t *ev) {
     unsigned id=*(const uint16_t *)(ev+12);
@@ -726,6 +758,20 @@ int b_event(uint8_t *view,const uint8_t *ev) {
         return 0;
     }
     if(*(const uint16_t *)ev==2u && id==REP_VALUE)return 0;
+    if(*(const uint16_t *)ev==2u && id==B_MENU_WAV) {
+        int32_t i=b_selected(view);
+        struct clip_store *s=store();
+        MENU_SHOW(view+0x3acu,1);
+        PANEL_SHOW(view+0x16bcu,0);
+        if(s && i>=0 && pointer((unsigned)i) && !PLAYING && !RECORDING && make_wav(s,(unsigned)i)) {
+            uint16_t tr=(uint16_t)GET(ASSET(i),A_TRACK);
+            if(tr<CLIP_TRACKS)TRACK_BUILD(SESSION,&tr);
+            SESSION[0x73a1]=1;
+            ASSETS_SAVE(SESSION);
+            view[B_VIEW_STALE]=1;
+        }
+        return 0;
+    }
     if(*(const uint16_t *)ev!=2u || id!=B_MENU_SORT)return B_STOCK_EVENT(view,ev);
     void *set=loop_transport_set();
     if(set) {

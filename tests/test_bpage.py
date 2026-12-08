@@ -67,7 +67,7 @@ def bl_at(image,a):
 check(bl_at(stock,0x8129c66)==0x813dd90 and bl_at(patched,0x8129c66)==L['b_menu'] and struct.unpack('<I',patched[0x814b540-0x8040000:0x814b544-0x8040000])[0]==L['b_event']|1,'the File menu add of Delete goes through b_menu; the menu picks through b_event')
 added=[];stub(u,0x813dd90,lambda q:added.append((cstr(q,q.reg_read(UC_ARM_REG_R1)),q.reg_read(UC_ARM_REG_R2))))
 call(u,L['b_menu'],0x24019000,0x8146adc,0x128,15)
-check(added==[('Delete',0x128),('Sort',0x12b)],'the File menu: Add, Remove, Rename, Delete, then Sort (event 0x12b): '+str(added))
+check(added==[('Delete',0x128),('Sort',0x12b),('Make WAV',0x1b3)],'the File menu: Add, Remove, Rename, Delete, then Sort (event 0x12b) and Make WAV (0x1b3): '+str(added))
 shown=[];stub(u,0x813dc66,lambda q:shown.append(q.reg_read(UC_ARM_REG_R1)));stub(u,0x8138220,lambda q:None)
 stockev=[];stub(u,0x8129790,lambda q:(stockev.append(1),q.reg_write(UC_ARM_REG_R0,1)))
 ev=0x24017200;u.mem_write(ev,struct.pack('<H10xH',2,0x128)+bytes(8))

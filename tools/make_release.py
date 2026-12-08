@@ -59,7 +59,7 @@ add('M7 compressor telemetry code',0x080a0000,bytes(len(gr_code)),gr_code)
 add('compressor process pointer',0x0806a24c,struct.pack('<I',0x08042649),struct.pack('<I',gr_symbols['gr_process']|1))
 # Cue icons on the track headers (M4): present and redraw chains run first.
 cue4code=(ROOT/'build'/'cue4.bin').read_bytes()
-if len(cue4code)>0x1c00:raise ValueError('cue icon code cave too large')
+if len(cue4code)>0x1000:raise ValueError('cue icon code cave too large')
 cue4={f[2]:int(f[0],16) for line in (ROOT/'build'/'cue4.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M4 cue icon code',0x0809c000,bytes(len(cue4code)),cue4code)
 # DJ EQ (M4, PR 2 via combo): parameters, defaults, the DJ view; chained in front of Cobalt's,
@@ -244,6 +244,11 @@ disarm=(ROOT/'build'/'disarm4.bin').read_bytes()
 if len(disarm)>0x400:raise ValueError('Auto Disarm code cave too large')
 dsy={f[2]:int(f[0],16) for line in (ROOT/'build'/'disarm4.symbols').read_text().splitlines() if len(f:=line.split())==3}
 add('M4 Auto Disarm code',0x0809dc00,bytes(len(disarm)),disarm)
+# Make WAV (POINTER_CLIPS.md): the B page File menu copies a clip to a file.
+wav=(ROOT/'build'/'wav4.bin').read_bytes()
+if len(wav)>0xc00:raise ValueError('Make WAV code cave too large')
+wsy={f[2]:int(f[0],16) for line in (ROOT/'build'/'wav4.symbols').read_text().splitlines() if len(f:=line.split())==3}
+add('M4 Make WAV code',0x0809d000,bytes(len(wav)),wav)
 add('record stop on transport stop goes through Auto Disarm',0x08126188,branch(0x08126188,0x08125fe8),branch(0x08126188,dsy['disarm_rec_stop']))
 add('output node phones auto process pointer',0x0806aa00,struct.pack('<I',0x0804e21d),struct.pack('<I',cues['cue_out_process']|1))
 add('mixer node process pointer records the mixer',0x0806af38,struct.pack('<I',0x0804fbad),struct.pack('<I',cues['cue_mixer_process']|1))
@@ -551,6 +556,7 @@ manifest['symbols']['cue7']=cues
 manifest['symbols']['loop7']=lps
 manifest['symbols']['edit4']=lpu
 manifest['symbols']['disarm4']=dsy
+manifest['symbols']['wav4']=wsy
 manifest['symbols']['clip4']=clp
 manifest['symbols']['cue4']=cue4
 manifest['symbols']['dj7']=djs
